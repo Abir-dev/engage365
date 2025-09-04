@@ -11,7 +11,7 @@ interface CreateEmployeeModalProps {
   onCreateEmployee?: (employeeData: any) => void;
   trigger?: React.ReactNode;
 }
-
+const API_BASE_URL = import.meta.env.REACT_APP_API_URL || 'http://localhost:5000/api';
 const CreateEmployeeModal = ({ onCreateEmployee, trigger }: CreateEmployeeModalProps) => {
   const [open, setOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -79,7 +79,7 @@ const CreateEmployeeModal = ({ onCreateEmployee, trigger }: CreateEmployeeModalP
       const serverRole = roleMapping[formData.role] || 'EMPLOYEE';
 
       // Register user via API
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/register`, {
+      const response = await fetch(`${API_BASE_URL}/auth/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
