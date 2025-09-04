@@ -21,34 +21,20 @@ interface User {
   avatar?: string;
 }
 
-const App = () => {
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+const AppContent = () => {
+  const { user, isAuthenticated, isLoading, logout } = useUser();
   const [leads, setLeads] = useState<Lead[]>(mockLeads);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const{ user , isAuthenticated,setIsAuthenticated} = useUser()
-  const handleLogin = (
-    role: "admin" | "team_lead" | "employee",
-    userData: any
-  ) => {
-    setCurrentUser({ ...userData, role });
-    setIsAuthenticated(true);
-
-    toast({
-      title: "Welcome to Engage365!",
-      description: `Logged in as ${userData.name} (${role.replace("_", " ")})`,
-    });
-  };
 
   const handleLogout = () => {
-    setCurrentUser(null);
-    setIsAuthenticated(false);
+    logout();
     toast({
       title: "Logged out",
       description: "You have been successfully logged out.",
     });
   };
 
-  const handleCreateLead = (newLead: Partial<Lead>) => {
+  const handleCreateLead = async (newLead: Partial<Lead>) => {
     const lead: Lead = {
       id: Math.random().toString(36).substr(2, 9),
       name: newLead.name!,
@@ -62,7 +48,7 @@ const App = () => {
       value: newLead.value,
       priority: newLead.priority,
       notes: newLead.notes,
-      owner: currentUser?.role === "admin" ? undefined : currentUser?.name,
+      owner: user?.role === "admin" ? undefined : user?.name,
     };
 
     setLeads((prev) => [lead, ...prev]);
@@ -118,7 +104,7 @@ const App = () => {
     // In a real app, this would be handled by the backend
   };
 
-  const handleAssignLeads = (leadIds: string[], assigneeId: string) => {
+  const handleAssignLeads = async (leadIds: string[], assigneeId: string, notes?: string) => {
     const assignee = mockUsers.find((u) => u.id === assigneeId);
 
     setLeads((prev) =>
@@ -158,6 +144,7 @@ const App = () => {
     totalLeads: leads.length,
     newLeads: leads.filter((l) => l.status === "new").length,
     qualifiedLeads: leads.filter((l) => l.status === "qualified").length,
+    contactedLeads: leads.filter((l) => l.status === "contacted").length,
     lostLeads: leads.filter((l) => l.status === "lost").length,
     pendingLeads: leads.filter((l) => l.status === "pending").length,
     totalValue: leads.reduce((sum, lead) => sum + (lead.value || 0), 0),
@@ -171,9 +158,20 @@ const App = () => {
   // Team members for team lead dashboard
   const teamMembers = mockUsers.filter((u) => u.role === "employee");
 
-  if (!isAuthenticated || !currentUser) {
-    return <LoginForm onLogin={handleLogin} />;
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary"></div>
+      </div>
+    );
   }
+console.log(user, isAuthenticated)
+  if (!isAuthenticated || !user) {
+    return <LoginForm />;
+  }
+
+  // Convert user role from context to match the expected format
+  const userRole = user.role?.toLowerCase() as "admin" | "team_lead" | "employee";
 
   return (
     <TooltipProvider>
@@ -183,7 +181,6 @@ const App = () => {
           <div className="container mx-auto px-4 py-4 flex justify-between items-center">
             <div className="flex items-center space-x-3">
               <div className="gradient-hero w-11 h-11 rounded-xl flex items-center justify-center mx-auto shadow-glow">
-                {/* <Building2 className="w-8 h-8 text-white" /> */}
                 <img src="/logo4.png" alt="Logo" className="w-18 h-18" />
               </div>
               <div>
@@ -203,10 +200,10 @@ const App = () => {
             <div className="flex items-center space-x-4">
               <div className="text-right">
                 <p className="text-sm font-medium text-foreground">
-                  {currentUser.name}
+                  {user.name}
                 </p>
                 <p className="text-xs text-muted-foreground capitalize">
-                  {currentUser.role.replace("_", " ")}
+                  {userRole.replace("_", " ")}
                 </p>
               </div>
               <button
@@ -221,7 +218,7 @@ const App = () => {
 
         {/* Main Content */}
         <main className="container mx-auto px-4 py-8">
-          {currentUser.role === "admin" && (
+          {userRole === "admin" && (
             <AdminDashboard
               leads={leads}
               analytics={analytics}
@@ -236,10 +233,10 @@ const App = () => {
             />
           )}
 
-          {currentUser.role === "team_lead" && (
+          {userRole === "team_lead" && (
             <TeamLeadDashboard
               leads={leads}
-              currentUser={currentUser}
+              currentUser={user}
               teamMembers={teamMembers}
               onAssignLeads={handleAssignLeads}
               onViewLead={handleViewLead}
@@ -248,10 +245,10 @@ const App = () => {
             />
           )}
 
-          {currentUser.role === "employee" && (
+          {userRole === "employee" && (
             <EmployeeDashboard
               leads={leads}
-              currentUser={currentUser}
+              currentUser={user}
               onRequestLead={() => setShowCreateModal(true)}
               onViewLead={handleViewLead}
               onEditLead={handleEditLead}
@@ -265,13 +262,21 @@ const App = () => {
           isOpen={showCreateModal}
           onOpenChange={setShowCreateModal}
           onCreateLead={handleCreateLead}
-          userRole={currentUser.role}
+          userRole={userRole}
         />
 
         <Toaster />
         <Sonner />
       </div>
     </TooltipProvider>
+  );
+};
+
+const App = () => {
+  return (
+    <UserProvider>
+      <AppContent />
+    </UserProvider>
   );
 };
 

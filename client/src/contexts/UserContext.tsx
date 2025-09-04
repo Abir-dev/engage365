@@ -10,7 +10,7 @@ import {
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 
-const API_URL = import.meta.env.REACT_APP_API_URL;
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
 export type UserRole =
   | "ADMIN"
@@ -173,6 +173,8 @@ export function UserProvider({ children }: { children: ReactNode }) {
       try {
         const response = await axios.post(`${API_URL}/auth/login`, { email, password });
         const { token } = response.data;
+        console.log('Login response:', response.data); // Debug login
+        console.log('Token received:', token);
         if (!token) throw new Error("No token received from server");
         setToken(token);
         const user = await fetchUserProfile(token);
@@ -294,7 +296,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         removeToken();
         dispatch({ type: "RESET_AUTH" });
         if (!isOnLoginPage()) {
-          navigate("/login", { replace: true });
+          navigate("/", { replace: true });
         }
       }
       // If shouldRemoveToken is false, keep the current state (network error)

@@ -17,6 +17,7 @@ router.use(authenticateUser); // Apply middleware to all routes below this line
 router.post('/invite', authController.createUserInvitation);
 router.delete('/invite/:token', authController.deleteInvitation);
 
+router.get('/profile', authController.getProfile);
 // User management
 router.get('/users', authController.getAllUsers);
 router.get('/users/:id', authController.getUserById);
