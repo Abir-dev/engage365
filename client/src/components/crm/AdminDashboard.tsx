@@ -9,21 +9,25 @@ import LeadsChart from "./LeadsChart";
 import LeadTable from "./LeadTable";
 import CreateLeadModal from "./CreateLeadModal";
 import CreateEmployeeModal from "./CreateEmployeeModal";
+import LeadDetailsModal from "./LeadDetailsModal";
+import EditLeadModal from "./EditLeadModal";
+import AssignLeadModal, { TeamMember } from "./AssignLeadModal";
 import StatusBadge, { LeadStatus } from "./StatusBadge";
 import { Lead } from "./LeadCard";
-import { CheckCircle, XCircle, Clock, Users, AlertTriangle, Plus, UserPlus, Settings } from "lucide-react";
+import { CheckCircle, XCircle, Clock, Users, AlertTriangle, Plus, UserPlus, Settings, Eye, Edit } from "lucide-react";
 
 interface AdminDashboardProps {
   leads: Lead[];
   analytics: any;
-  teamMembers: any[];
+  teamMembers: TeamMember[];
   onApproveLead?: (leadId: string) => void;
   onRejectLead?: (leadId: string) => void;
   onViewLead?: (lead: Lead) => void;
   onEditLead?: (lead: Lead) => void;
+  onUpdateLead?: (leadId: string, updatedData: Partial<Lead>) => Promise<void>;
   onCreateLead?: (leadData: any) => void;
   onCreateEmployee?: (employeeData: any) => void;
-  onAssignLeads?: (leadIds: string[], assigneeId: string) => void;
+  onAssignLeads?: (leadIds: string[], assigneeId: string, notes?: string) => Promise<void>;
 }
 
 const AdminDashboard = ({ 
@@ -34,12 +38,19 @@ const AdminDashboard = ({
   onRejectLead, 
   onViewLead, 
   onEditLead,
+  onUpdateLead,
   onCreateLead,
   onCreateEmployee,
   onAssignLeads 
 }: AdminDashboardProps) => {
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
   const [assigneeId, setAssigneeId] = useState<string>("");
+  
+  // Modal states
+  const [selectedLeadForDetails, setSelectedLeadForDetails] = useState<Lead | null>(null);
+  const [selectedLeadForEdit, setSelectedLeadForEdit] = useState<Lead | null>(null);
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const pendingLeads = leads.filter(lead => lead.status === 'pending');
   const recentActivity = leads
@@ -62,10 +73,44 @@ const AdminDashboard = ({
   };
 
   const handleBulkAssign = () => {
-    if (selectedLeads.length > 0 && assigneeId) {
-      onAssignLeads?.(selectedLeads, assigneeId);
+    if (selectedLeads.length > 0) {
+      setShowAssignModal(true);
+    }
+  };
+
+  const handleAssignLeads = async (leadIds: string[], assigneeId: string, notes?: string) => {
+    setIsSubmitting(true);
+    try {
+      await onAssignLeads?.(leadIds, assigneeId, notes);
       setSelectedLeads([]);
       setAssigneeId("");
+      setShowAssignModal(false);
+    } catch (error) {
+      console.error("Error assigning leads:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleViewLead = (lead: Lead) => {
+    setSelectedLeadForDetails(lead);
+    onViewLead?.(lead);
+  };
+
+  const handleEditLead = (lead: Lead) => {
+    setSelectedLeadForEdit(lead);
+    onEditLead?.(lead);
+  };
+
+  const handleUpdateLead = async (leadId: string, updatedData: Partial<Lead>) => {
+    setIsSubmitting(true);
+    try {
+      await onUpdateLead?.(leadId, updatedData);
+    } catch (error) {
+      console.error("Error updating lead:", error);
+      throw error;
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -244,19 +289,7 @@ const AdminDashboard = ({
                 </div>
                 {selectedLeads.length > 0 && (
                   <div className="flex items-center space-x-2">
-                    <Select value={assigneeId} onValueChange={setAssigneeId}>
-                      <SelectTrigger className="w-[180px]">
-                        <SelectValue placeholder="Select assignee" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {teamMembers?.map((member) => (
-                          <SelectItem key={member.id} value={member.id}>
-                            {member.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Button size="sm" onClick={handleBulkAssign} disabled={!assigneeId}>
+                    <Button size="sm" onClick={handleBulkAssign}>
                       <Settings className="h-4 w-4 mr-2" />
                       Assign ({selectedLeads.length})
                     </Button>
@@ -267,8 +300,8 @@ const AdminDashboard = ({
             <CardContent>
               <LeadTable 
                 leads={leads}
-                onViewDetails={onViewLead}
-                onEdit={onEditLead}
+                onViewDetails={handleViewLead}
+                onEdit={handleEditLead}
                 showBulkActions={true}
                 userRole="admin"
                 selectedLeads={selectedLeads}
@@ -282,6 +315,34 @@ const AdminDashboard = ({
           <LeadsChart statusData={statusData} />
         </TabsContent>
       </Tabs>
+
+      {/* Modals */}
+      <LeadDetailsModal
+        lead={selectedLeadForDetails}
+        isOpen={!!selectedLeadForDetails}
+        onClose={() => setSelectedLeadForDetails(null)}
+        onEdit={handleEditLead}
+        userRole="admin"
+      />
+
+      <EditLeadModal
+        lead={selectedLeadForEdit}
+        isOpen={!!selectedLeadForEdit}
+        onClose={() => setSelectedLeadForEdit(null)}
+        onUpdateLead={handleUpdateLead}
+        userRole="admin"
+        isSubmitting={isSubmitting}
+      />
+
+      <AssignLeadModal
+        leads={selectedLeads.map(id => leads.find(lead => lead.id === id)).filter(Boolean) as Lead[]}
+        teamMembers={teamMembers}
+        isOpen={showAssignModal}
+        onClose={() => setShowAssignModal(false)}
+        onAssignLeads={handleAssignLeads}
+        userRole="admin"
+        isSubmitting={isSubmitting}
+      />
     </div>
   );
 };
