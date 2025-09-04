@@ -210,7 +210,7 @@ console.log(user, isAuthenticated)
                 onClick={handleLogout}
                 className="text-sm bg-gradient-to-r from-pink-500 to-purple-500 bg-clip-text text-transparent"
               >
-                Logout
+                <img src="/logout.png" alt="Logout" className="w-7 h-7 cursor-pointer hover:text-red-500 transition-colors duration-200 ease-in-out rounded-full" />
               </button>
             </div>
           </div>
