@@ -91,6 +91,7 @@ enum LeadStatus {
   DO_NOT_PICKUP
   PROMISED_TO_PAY
   CLOSED
+  NEW
 }
 
 enum UserRole {
