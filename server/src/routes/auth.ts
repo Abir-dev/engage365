@@ -1,19 +1,23 @@
 import { Router } from 'express';
 import { authController } from '../controller/authController';
+import { authenticateUser } from '../middleware/auth';
 
 const router = Router();
 
-// Authentication routes
+// Public routes (no authentication required)
 router.post('/register', authController.register);
 router.post('/login', authController.login);
-
-// User invitation routes
-router.post('/invite', authController.createUserInvitation);
 router.get('/invite/validate/:token', authController.validateInvitationToken);
 router.post('/invite/use', authController.useInvitation);
+
+// Protected routes (require authentication)
+router.use(authenticateUser); // Apply middleware to all routes below this line
+
+// User invitation management (admin only)
+router.post('/invite', authController.createUserInvitation);
 router.delete('/invite/:token', authController.deleteInvitation);
 
-// User management routes
+// User management
 router.get('/users', authController.getAllUsers);
 router.get('/users/:id', authController.getUserById);
 router.put('/users/:id', authController.updateUser);
