@@ -105,15 +105,15 @@ const LeadDetailsModal = ({
                 <Button 
                   size="sm" 
                   onClick={() => onEdit(lead)}
-                  className="gradient-primary text-white"
+                  className="gradient-primary text-white mr-5 mt-1"
                 >
                   <Edit className="h-4 w-4 mr-2" />
                   Edit Lead
                 </Button>
               )}
-              <Button size="sm" variant="outline" onClick={onClose}>
+              {/* <Button size="sm" variant="outline" onClick={onClose}>
                 <X className="h-4 w-4" />
-              </Button>
+              </Button> */}
             </div>
           </div>
         </DialogHeader>
@@ -268,7 +268,7 @@ const LeadDetailsModal = ({
             </Card>
 
             {/* Timeline */}
-            <Card>
+            {/* <Card>
               <CardHeader>
                 <CardTitle className="text-lg flex items-center">
                   <Clock className="h-5 w-5 mr-2 text-primary" />
@@ -298,10 +298,10 @@ const LeadDetailsModal = ({
                   </div>
                 </div>
               </CardContent>
-            </Card>
+            </Card> */}
 
             {/* Quick Actions */}
-            <Card>
+            {/* <Card>
               <CardHeader>
                 <CardTitle className="text-lg">Quick Actions</CardTitle>
               </CardHeader>
@@ -336,7 +336,7 @@ const LeadDetailsModal = ({
                   </Button>
                 )}
               </CardContent>
-            </Card>
+            </Card> */}
           </div>
         </div>
       </DialogContent>
