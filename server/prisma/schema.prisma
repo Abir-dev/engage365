@@ -9,31 +9,34 @@ datasource db {
 }
 
 model User {
-  id            String   @id @default(uuid()) @db.Uuid
+  id            String       @id @default(uuid()) @db.Uuid
   username      String
-  email         String   @unique
+  email         String       @unique
   password      String
   role          UserRole
   Notes         Notes[]
-  Leads         Leads[]  @relation("LeadCreatedBy")
-  LeadsAccessed Leads?   @relation("LeadsAccessibleBy", fields: [leadsId], references: [id])
-  leadsId       String?  @db.Uuid
+  Leads         Leads[]      @relation("LeadCreatedBy")
+  LeadsAccessed Leads?       @relation("LeadsAccessibleBy", fields: [leadsId], references: [id])
+  leadsId       String?      @db.Uuid
+  SubmittedBy   CallReview[] @relation("SubbittedBy")
+  ReviewedBy    CallReview[] @relation("ReviewedBy")
 }
 
 model Leads {
-  id           String     @id @default(uuid()) @db.Uuid
+  id           String       @id @default(uuid()) @db.Uuid
   firstName    String
   lastName     String
-  email        String     @unique
+  email        String       @unique
   phone        String
   company      String
   source       String
   status       LeadStatus
   Notes        Notes[]
-  createdById  String     @db.Uuid
-  createdBy    User       @relation("LeadCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
-  isApproved   Boolean    @default(false)
-  accessibleBy User[]     @relation("LeadsAccessibleBy")
+  createdById  String       @db.Uuid
+  createdBy    User         @relation("LeadCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+  isApproved   Boolean      @default(false)
+  accessibleBy User[]       @relation("LeadsAccessibleBy")
+  CallReview   CallReview[]
 }
 
 model Notes {
@@ -43,6 +46,38 @@ model Notes {
   createdById String @db.Uuid
   createdBy   User   @relation(fields: [createdById], references: [id], onDelete: Cascade)
   lead        Leads  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+model CallReview {
+  id               String           @id @default(uuid()) @db.Uuid
+  callDate         DateTime
+  callDuration     Int
+  callType         CallType
+  customerResponse CustomerResponse
+  discussionPoints String
+  nextAction       String
+  followDate       DateTime
+  rating           Int
+  remarks          String
+  leadId           String           @db.Uuid
+  lead             Leads            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  sumbittedById    String           @db.Uuid
+  sumbittedBy      User             @relation("SubbittedBy", fields: [sumbittedById], references: [id], onDelete: Cascade)
+  reviewedById     String?          @db.Uuid
+  reviewedBy       User?            @relation("ReviewedBy", fields: [reviewedById], references: [id], onDelete: Cascade)
+}
+
+enum CallType {
+  INCOMING
+  OUTGOING
+  MISSED
+}
+
+enum CustomerResponse {
+  INTERESTED
+  NOT_INTERESTED
+  CALLBACK_REQUESTED
+  NO_ANSWER
 }
 
 enum LeadStatus {
