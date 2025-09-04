@@ -1,0 +1,65 @@
+import express, { Express, Request, Response, NextFunction } from "express";
+import cors from 'cors';
+import dotenv from 'dotenv';
+import logger from "./logger/logger";
+
+dotenv.config();
+
+const app = express();
+const port = process.env.PORT || 5000;
+
+// Middleware
+app.use(cors({
+  origin: process.env.CORS_ORIGIN,
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE','PATCH'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  exposedHeaders: ['Set-Cookie']
+}));
+app.use(express.json());
+
+// Request logging middleware
+app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
+  logger.info(`Request received: ${req.method} ${req.url}`);
+  
+  // Log request body for non-GET requests
+  if (req.method !== 'GET' && req.body && Object.keys(req.body).length > 0) {
+    logger.info(`Request Body: ${JSON.stringify(req.body)}`);
+  }
+  
+  // Log request headers (optional - you can remove this if you don't want to log headers)
+  if (req.headers.authorization) {
+    logger.info(`Authorization: ${req.headers.authorization.substring(0, 20)}...`);
+  }
+  
+  next();
+});
+
+
+// Basic health check route
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
+
+// Error handling middleware
+app.use((error: any, req: Request, res: Response, next: NextFunction) => {
+  if (error instanceof SyntaxError && "body" in error) {
+    logger.error("JSON parsing error:", {
+      error: error.message,
+      body: req.body,
+      url: req.url,
+      method: req.method,
+    });
+    return res.status(400).json({
+      error: "Invalid JSON format",
+      message:
+        "The request body contains malformed JSON. Please check your JSON syntax.",
+    });
+  }
+  next();
+});
+
+
+app.listen(port, () => {
+  logger.info(`Server is running at http://localhost:${port}`);
+});

@@ -1,0 +1,65 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  username      String
+  email         String   @unique
+  password      String
+  role          UserRole
+  Notes         Notes[]
+  Leads         Leads[]  @relation("LeadCreatedBy")
+  LeadsAccessed Leads?   @relation("LeadsAccessibleBy", fields: [leadsId], references: [id])
+  leadsId       String?  @db.Uuid
+}
+
+model Leads {
+  id           String     @id @default(uuid()) @db.Uuid
+  firstName    String
+  lastName     String
+  email        String     @unique
+  phone        String
+  company      String
+  source       String
+  status       LeadStatus
+  Notes        Notes[]
+  createdById  String     @db.Uuid
+  createdBy    User       @relation("LeadCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+  isApproved   Boolean    @default(false)
+  accessibleBy User[]     @relation("LeadsAccessibleBy")
+}
+
+model Notes {
+  id          String @id @default(uuid()) @db.Uuid
+  leadId      String @db.Uuid
+  content     String
+  createdById String @db.Uuid
+  createdBy   User   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  lead        Leads  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+enum LeadStatus {
+  CALL_AGAIN
+  LATER
+  NOT_ATTENDED
+  ALREADY_CONTACTED
+  ATTENDED
+  IN_PIPELINE
+  DO_NOT_PICKUP
+  PROMISED_TO_PAY
+  CLOSED
+}
+
+enum UserRole {
+  ADMIN
+  SUB_ADMIN
+  TEAM_LEAD
+  EMPLOYEE
+}
