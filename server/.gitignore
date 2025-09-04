@@ -130,3 +130,4 @@ dist
 /postgres_data/
 /mysql_data/
 /src/generated/prisma
+.env
