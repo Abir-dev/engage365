@@ -34,7 +34,13 @@ app.use((req: express.Request, res: express.Response, next: express.NextFunction
   
   next();
 });
+// import routes here: 
+import authRoutes from '../src/routes/auth';
 
+
+
+// use routes here: 
+app.use('/api/auth', authRoutes);
 
 // Basic health check route
 app.get('/health', (req, res) => {
