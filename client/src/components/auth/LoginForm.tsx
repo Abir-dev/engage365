@@ -48,9 +48,16 @@ const LoginForm = ({ onLogin }: LoginFormProps) => {
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
           <div className="gradient-hero w-16 h-16 rounded-xl flex items-center justify-center mx-auto shadow-glow">
-            <Building2 className="w-8 h-8 text-white" />
+            {/* <Building2 className="w-8 h-8 text-white" /> */}
+            <img src="/logo4.png" alt="Logo" className="w-18 h-18" />
           </div>
-          <h1 className="text-3xl font-bold text-foreground">LeadFlow Pro</h1>
+          <h1 className="text-3xl font-bold text-foreground">
+  Engage
+  <span className="bg-gradient-to-r from-pink-500 to-purple-500 bg-clip-text text-transparent">
+    365
+  </span>
+</h1>
+
           <p className="text-muted-foreground">Your professional CRM solution</p>
         </div>
 

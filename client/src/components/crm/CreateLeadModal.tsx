@@ -107,7 +107,7 @@ const CreateLeadModal = ({
       {userRole === 'employee' && (
         <Alert className="bg-warning/10 border-warning/20">
           <AlertCircle className="h-4 w-4 text-warning" />
-          <AlertDescription className="text-warning-foreground">
+          <AlertDescription className="text-black">
             <strong>Employee Notice:</strong> This lead will be marked as "Pending Approval" and will need to be approved by an administrator before it becomes active.
           </AlertDescription>
         </Alert>

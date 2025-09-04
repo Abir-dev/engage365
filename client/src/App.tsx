@@ -159,11 +159,18 @@ const App = () => {
         <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-50">
           <div className="container mx-auto px-4 py-4 flex justify-between items-center">
             <div className="flex items-center space-x-3">
-              <div className="gradient-primary w-8 h-8 rounded-lg flex items-center justify-center shadow-glow">
-                <span className="text-white font-bold text-sm">E365</span>
-              </div>
+              <div className="gradient-hero w-11 h-11 rounded-xl flex items-center justify-center mx-auto shadow-glow">
+            {/* <Building2 className="w-8 h-8 text-white" /> */}
+            <img src="/logo4.png" alt="Logo" className="w-18 h-18" />
+          </div>
               <div>
-                <h1 className="text-xl font-bold text-foreground">Engage365</h1>
+                <h1 className="text-3xl font-bold text-foreground">
+  Engage
+  <span className="bg-gradient-to-r from-pink-500 to-purple-500 bg-clip-text text-transparent">
+    365
+  </span>
+</h1>
+
                 <p className="text-xs text-muted-foreground">Premium CRM Platform</p>
               </div>
             </div>
@@ -177,7 +184,7 @@ const App = () => {
               </div>
               <button
                 onClick={handleLogout}
-                className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                className="text-sm bg-gradient-to-r from-pink-500 to-purple-500 bg-clip-text text-transparent"
               >
                 Logout
               </button>
