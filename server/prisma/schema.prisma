@@ -22,6 +22,20 @@ model User {
   SubmittedBy   CallReview[] @relation("SubbittedBy")
   ReviewedBy    CallReview[] @relation("ReviewedBy")
 }
+model UserInvitation {
+  id            String    @id @default(uuid()) @db.Uuid
+  email         String    @unique
+  role          UserRole
+  name          String    // This stores the username for the invited user
+  token         String    @unique
+  encryptedData String
+  expiresAt     DateTime
+  used          Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("user_invitations")
+}
 
 model Leads {
   id           String       @id @default(uuid()) @db.Uuid
