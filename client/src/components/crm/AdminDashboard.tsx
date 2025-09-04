@@ -8,6 +8,7 @@ import AnalyticsCards from "./AnalyticsCards";
 import LeadsChart from "./LeadsChart";
 import LeadTable from "./LeadTable";
 import CreateLeadModal from "./CreateLeadModal";
+import AdminCreateLeadModal from "./AdminCreateLeadModal";
 import CreateEmployeeModal from "./CreateEmployeeModal";
 import LeadDetailsModal from "./LeadDetailsModal";
 import EditLeadModal from "./EditLeadModal";
@@ -50,6 +51,7 @@ const AdminDashboard = ({
   const [selectedLeadForDetails, setSelectedLeadForDetails] = useState<Lead | null>(null);
   const [selectedLeadForEdit, setSelectedLeadForEdit] = useState<Lead | null>(null);
   const [showAssignModal, setShowAssignModal] = useState(false);
+  const [showCreateLeadModal, setShowCreateLeadModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const pendingLeads = leads.filter(lead => lead.status === 'pending');
@@ -114,6 +116,19 @@ const AdminDashboard = ({
     }
   };
 
+  const handleCreateLead = async (leadData: Partial<Lead>) => {
+    setIsSubmitting(true);
+    try {
+      await onCreateLead?.(leadData);
+      setShowCreateLeadModal(false);
+    } catch (error) {
+      console.error("Error creating lead:", error);
+      throw error;
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
       month: 'short',
@@ -136,7 +151,13 @@ const AdminDashboard = ({
             <Clock className="h-4 w-4 mr-2" />
             {pendingLeads.length} Pending Approval
           </Badge>
-          <CreateLeadModal onCreateLead={onCreateLead} userRole="admin" />
+          <Button 
+            onClick={() => setShowCreateLeadModal(true)}
+            className="gradient-primary text-white"
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Create Lead
+          </Button>
           <CreateEmployeeModal onCreateEmployee={onCreateEmployee} />
         </div>
       </div>
@@ -287,6 +308,14 @@ const AdminDashboard = ({
                     Manage and assign leads to team members
                   </p>
                 </div>
+                <Button 
+                  onClick={() => setShowCreateLeadModal(true)}
+                  className="gradient-primary text-white"
+                  size="sm"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  New Lead
+                </Button>
                 {selectedLeads.length > 0 && (
                   <div className="flex items-center space-x-2">
                     <Button size="sm" onClick={handleBulkAssign}>
@@ -317,6 +346,14 @@ const AdminDashboard = ({
       </Tabs>
 
       {/* Modals */}
+      <AdminCreateLeadModal
+        isOpen={showCreateLeadModal}
+        onClose={() => setShowCreateLeadModal(false)}
+        onCreateLead={handleCreateLead}
+        teamMembers={teamMembers}
+        isSubmitting={isSubmitting}
+      />
+
       <LeadDetailsModal
         lead={selectedLeadForDetails}
         isOpen={!!selectedLeadForDetails}
