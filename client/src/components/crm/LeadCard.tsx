@@ -2,7 +2,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import StatusBadge, { LeadStatus } from "./StatusBadge";
+import StatusBadge, { LeadStatus, PrismaLeadStatus } from "./StatusBadge";
 import { Building2, Phone, Mail, User, Calendar, MoreHorizontal } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
@@ -12,7 +12,7 @@ export interface Lead {
   email: string;
   phone: string;
   company: string;
-  status: LeadStatus;
+  status: LeadStatus | PrismaLeadStatus;
   owner?: string;
   createdAt: string;
   updatedAt: string;
@@ -26,7 +26,7 @@ interface LeadCardProps {
   lead: Lead;
   onEdit?: (lead: Lead) => void;
   onViewDetails?: (lead: Lead) => void;
-  onStatusChange?: (leadId: string, status: LeadStatus) => void;
+  onStatusChange?: (leadId: string, status: LeadStatus | PrismaLeadStatus) => void;
   showActions?: boolean;
 }
 

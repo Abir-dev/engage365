@@ -8,7 +8,7 @@ import AnalyticsCards from "./AnalyticsCards";
 import LeadsChart from "./LeadsChart";
 import LeadTable from "./LeadTable";
 import CreateLeadModal from "./CreateLeadModal";
-import AdminCreateLeadModal from "./AdminCreateLeadModal";
+import AdminCreateLeadModal, { PrismaLead } from "./AdminCreateLeadModal";
 import CreateEmployeeModal from "./CreateEmployeeModal";
 import LeadDetailsModal from "./LeadDetailsModal";
 import EditLeadModal from "./EditLeadModal";
@@ -17,17 +17,30 @@ import StatusBadge, { LeadStatus } from "./StatusBadge";
 import { Lead } from "./LeadCard";
 import { CheckCircle, XCircle, Clock, Users, AlertTriangle, Plus, UserPlus, Settings, Eye, Edit } from "lucide-react";
 
+// Define AnalyticsData type
+interface AnalyticsData {
+  totalLeads: number;
+  newLeads: number;
+  qualifiedLeads: number;
+  lostLeads: number;
+  contactedLeads: number;
+  pendingLeads: number;
+  totalValue: number; 
+  conversionRate: number;
+}
+
 interface AdminDashboardProps {
   leads: Lead[];
-  analytics: any;
+  analytics: AnalyticsData;
   teamMembers: TeamMember[];
+  currentUserId?: string;
   onApproveLead?: (leadId: string) => void;
   onRejectLead?: (leadId: string) => void;
   onViewLead?: (lead: Lead) => void;
   onEditLead?: (lead: Lead) => void;
   onUpdateLead?: (leadId: string, updatedData: Partial<Lead>) => Promise<void>;
-  onCreateLead?: (leadData: any) => void;
-  onCreateEmployee?: (employeeData: any) => void;
+  onCreateLead?: (leadData: PrismaLead) => Promise<void>;
+  onCreateEmployee?: (employeeData: unknown) => void;
   onAssignLeads?: (leadIds: string[], assigneeId: string, notes?: string) => Promise<void>;
 }
 
@@ -35,6 +48,7 @@ const AdminDashboard = ({
   leads, 
   analytics,
   teamMembers,
+  currentUserId,
   onApproveLead, 
   onRejectLead, 
   onViewLead, 
@@ -116,10 +130,16 @@ const AdminDashboard = ({
     }
   };
 
-  const handleCreateLead = async (leadData: Partial<Lead>) => {
+  const handleCreateLead = async (leadData: PrismaLead) => {
     setIsSubmitting(true);
     try {
-      await onCreateLead?.(leadData);
+      // Convert PrismaLead to include a combined name field for compatibility
+      const leadWithName = {
+        ...leadData,
+        name: `${leadData.firstName} ${leadData.lastName}`.trim()
+      };
+      
+      await onCreateLead?.(leadWithName);
       setShowCreateLeadModal(false);
     } catch (error) {
       console.error("Error creating lead:", error);
@@ -163,7 +183,7 @@ const AdminDashboard = ({
       </div>
 
       {/* Analytics Cards */}
-      <AnalyticsCards data={analytics} />
+      <AnalyticsCards data={analytics || { totalLeads: 0, newLeads: 0, qualifiedLeads: 0, lostLeads: 0, contactedLeads: 0, pendingLeads: 0, totalValue: 0, conversionRate: 0 }} />
 
       {/* Main Content Tabs */}
       <Tabs defaultValue="overview" className="space-y-6">

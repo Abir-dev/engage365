@@ -36,11 +36,17 @@ app.use((req: express.Request, res: express.Response, next: express.NextFunction
 });
 // import routes here: 
 import authRoutes from '../src/routes/auth';
-
-
+import leadsRoutes from '../src/routes/leads';
+import usersRoutes from '../src/routes/users';
+import notesRoutes from '../src/routes/notes';
+import callReviewsRoutes from '../src/routes/callReview';
 
 // use routes here: 
 app.use('/api/auth', authRoutes);
+app.use('/api/leads', leadsRoutes);
+app.use('/api/users', usersRoutes);
+app.use('/api/notes', notesRoutes);
+app.use('/api/call-reviews', callReviewsRoutes);
 
 // Basic health check route
 app.get('/health', (req, res) => {

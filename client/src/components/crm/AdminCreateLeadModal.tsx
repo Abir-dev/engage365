@@ -2,15 +2,10 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { Lead } from "./LeadCard";
-import { LeadStatus } from "./StatusBadge";
 import { TeamMember } from "./AssignLeadModal";
 import { 
   Plus, 
@@ -18,22 +13,49 @@ import {
   User, 
   Mail, 
   Phone, 
-  DollarSign, 
   AlertCircle,
   Crown,
   X,
-  Target,
   Tag,
   Users,
-  Calendar,
-  CheckCircle
+  Save
 } from "lucide-react";
+
+// Prisma-based Lead interface matching the actual schema
+export interface PrismaLead {
+  id?: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  company: string;
+  source: string;
+  status: PrismaLeadStatus;
+  createdById?: string;
+  isApproved?: boolean;
+  accessibleByIds?: string[]; // For the accessibleBy relation
+}
+
+// Prisma LeadStatus enum from schema
+export enum PrismaLeadStatus {
+  CALL_AGAIN = "CALL_AGAIN",
+  LATER = "LATER", 
+  NOT_ATTENDED = "NOT_ATTENDED",
+  ALREADY_CONTACTED = "ALREADY_CONTACTED",
+  ATTENDED = "ATTENDED",
+  IN_PIPELINE = "IN_PIPELINE",
+  DO_NOT_PICKUP = "DO_NOT_PICKUP",
+  PROMISED_TO_PAY = "PROMISED_TO_PAY",
+  CLOSED = "CLOSED",
+  NEW = "NEW"
+}
 
 interface AdminCreateLeadModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreateLead: (leadData: Partial<Lead>) => Promise<void>;
+  onCreateLead: (leadData: PrismaLead) => Promise<void>;
   teamMembers?: TeamMember[];
+  currentUserId?: string; // For setting createdById
   isSubmitting?: boolean;
 }
 
@@ -42,117 +64,96 @@ const AdminCreateLeadModal = ({
   onClose, 
   onCreateLead,
   teamMembers = [],
+  currentUserId = "",
   isSubmitting = false 
 }: AdminCreateLeadModalProps) => {
   const [formData, setFormData] = useState({
-    name: "",
+    firstName: "",
+    lastName: "",
     email: "",
     phone: "",
     company: "",
     source: "Website Form",
-    value: "",
-    priority: "medium" as 'low' | 'medium' | 'high',
-    status: "new" as LeadStatus,
-    notes: "",
-    owner: "", // Admin can assign directly
-    expectedCloseDate: "",
-    industry: "",
-    leadScore: "50"
+    status: PrismaLeadStatus.NEW,
+    isApproved: true, // Admin creates pre-approved leads
+    accessibleByIds: [] as string[] // Team members who can access this lead
   });
   
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [currentStep, setCurrentStep] = useState(1);
   const [isValidating, setIsValidating] = useState(false);
 
-  const validateStep = (step: number): boolean => {
+  const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
 
-    if (step === 1) {
-      // Basic Information Validation
-      if (!formData.name.trim()) {
-        newErrors.name = "Lead name is required";
-      }
+    // First name validation
+    if (!formData.firstName.trim()) {
+      newErrors.firstName = "First name is required";
+    }
 
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!formData.email.trim()) {
-        newErrors.email = "Email is required";
-      } else if (!emailRegex.test(formData.email)) {
-        newErrors.email = "Please enter a valid email address";
-      }
+    // Last name validation
+    if (!formData.lastName.trim()) {
+      newErrors.lastName = "Last name is required";
+    }
 
-      if (!formData.company.trim()) {
-        newErrors.company = "Company is required";
-      }
-    } else if (step === 2) {
-      // Lead Details Validation
-      if (formData.value && (isNaN(Number(formData.value)) || Number(formData.value) < 0)) {
-        newErrors.value = "Please enter a valid positive number";
-      }
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!formData.email.trim()) {
+      newErrors.email = "Email is required";
+    } else if (!emailRegex.test(formData.email)) {
+      newErrors.email = "Please enter a valid email address";
+    }
 
-      if (formData.leadScore && (isNaN(Number(formData.leadScore)) || Number(formData.leadScore) < 0 || Number(formData.leadScore) > 100)) {
-        newErrors.leadScore = "Lead score must be between 0 and 100";
-      }
+    // Company validation
+    if (!formData.company.trim()) {
+      newErrors.company = "Company is required";
+    }
+
+    // Phone validation (optional but if provided should be valid)
+    if (formData.phone && formData.phone.length < 10) {
+      newErrors.phone = "Please enter a valid phone number";
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleNext = () => {
-    if (validateStep(currentStep)) {
-      setCurrentStep(currentStep + 1);
-    }
-  };
-
-  const handlePrevious = () => {
-    setCurrentStep(currentStep - 1);
-    setErrors({});
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!validateStep(2)) {
+    if (!validateForm()) {
       return;
     }
 
     setIsValidating(true);
     
     try {
-      const leadData: Partial<Lead> = {
-        name: formData.name,
-        email: formData.email,
-        phone: formData.phone,
-        company: formData.company,
+      const leadData: PrismaLead = {
+        firstName: formData.firstName.trim(),
+        lastName: formData.lastName.trim(),
+        email: formData.email.toLowerCase().trim(),
+        phone: formData.phone.trim(),
+        company: formData.company.trim(),
         source: formData.source,
-        value: formData.value ? parseInt(formData.value) : undefined,
-        priority: formData.priority,
         status: formData.status,
-        notes: formData.notes,
-        owner: formData.owner || undefined,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
+        createdById: currentUserId,
+        isApproved: formData.isApproved,
+        accessibleByIds: formData.accessibleByIds
       };
       
       await onCreateLead(leadData);
       
       // Reset form
       setFormData({
-        name: "",
+        firstName: "",
+        lastName: "",
         email: "",
         phone: "",
         company: "",
         source: "Website Form",
-        value: "",
-        priority: "medium",
-        status: "new",
-        notes: "",
-        owner: "",
-        expectedCloseDate: "",
-        industry: "",
-        leadScore: "50"
+        status: PrismaLeadStatus.NEW,
+        isApproved: true,
+        accessibleByIds: []
       });
-      setCurrentStep(1);
       setErrors({});
       onClose();
     } catch (error) {
@@ -162,7 +163,7 @@ const AdminCreateLeadModal = ({
     }
   };
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: string | boolean | string[]) => {
     setFormData(prev => ({ ...prev, [field]: value }));
     
     // Clear error for this field when user starts typing
@@ -184,460 +185,323 @@ const AdminCreateLeadModal = ({
     "Direct Mail",
     "Webinar",
     "Content Marketing",
+    "Walk-in",
     "Other"
   ];
 
-  const industries = [
-    "Technology",
-    "Healthcare",
-    "Finance",
-    "Education",
-    "Manufacturing",
-    "Retail",
-    "Real Estate",
-    "Consulting",
-    "Non-Profit",
-    "Government",
-    "Other"
-  ];
+  const getStatusDisplayName = (status: PrismaLeadStatus): string => {
+    const statusNames = {
+      [PrismaLeadStatus.NEW]: "New Lead",
+      [PrismaLeadStatus.CALL_AGAIN]: "Call Again",
+      [PrismaLeadStatus.LATER]: "Follow Up Later",
+      [PrismaLeadStatus.NOT_ATTENDED]: "Not Attended",
+      [PrismaLeadStatus.ALREADY_CONTACTED]: "Already Contacted",
+      [PrismaLeadStatus.ATTENDED]: "Attended",
+      [PrismaLeadStatus.IN_PIPELINE]: "In Pipeline",
+      [PrismaLeadStatus.DO_NOT_PICKUP]: "Do Not Pickup",
+      [PrismaLeadStatus.PROMISED_TO_PAY]: "Promised to Pay",
+      [PrismaLeadStatus.CLOSED]: "Closed"
+    };
+    return statusNames[status];
+  };
 
-  const statuses: LeadStatus[] = ["new", "contacted", "qualified", "lost", "pending"];
-
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case 'high':
-        return 'text-red-600 bg-red-50 border-red-200';
-      case 'medium':
-        return 'text-yellow-600 bg-yellow-50 border-yellow-200';
-      case 'low':
-        return 'text-green-600 bg-green-50 border-green-200';
-      default:
-        return 'text-gray-600 bg-gray-50 border-gray-200';
+  const handleTeamMemberSelection = (memberId: string, isSelected: boolean) => {
+    if (isSelected) {
+      setFormData(prev => ({
+        ...prev,
+        accessibleByIds: [...prev.accessibleByIds, memberId]
+      }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        accessibleByIds: prev.accessibleByIds.filter(id => id !== memberId)
+      }));
     }
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[800px] bg-card max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[700px] bg-card max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-2xl font-bold flex items-center">
             <Crown className="h-6 w-6 mr-2 text-yellow-500" />
             Admin: Create New Lead
           </DialogTitle>
           <DialogDescription>
-            Create a new lead with advanced admin privileges including direct assignment and priority setting.
+            Create a new lead with admin privileges. All fields are required unless marked as optional.
           </DialogDescription>
         </DialogHeader>
 
-        {/* Progress Indicator */}
-        <div className="flex items-center space-x-4 mb-6">
-          <div className={`flex items-center space-x-2 ${currentStep >= 1 ? 'text-primary' : 'text-muted-foreground'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${currentStep >= 1 ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
-              1
-            </div>
-            <span className="text-sm font-medium">Basic Info</span>
-          </div>
-          <Separator orientation="horizontal" className="flex-1" />
-          <div className={`flex items-center space-x-2 ${currentStep >= 2 ? 'text-primary' : 'text-muted-foreground'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${currentStep >= 2 ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
-              2
-            </div>
-            <span className="text-sm font-medium">Lead Details</span>
-          </div>
-        </div>
-
-        <Alert className="bg-blue/10 border-blue/20 mb-6">
+        <Alert className="bg-blue/10 border-blue/20 mb-4">
           <Crown className="h-4 w-4 text-blue-600" />
           <AlertDescription className="text-blue-700">
-            <strong>Admin Privileges:</strong> You can directly assign leads to team members, set any status, and create high-priority leads without approval.
+            <strong>Admin Privileges:</strong> This lead will be automatically approved and can be assigned to team members during creation.
           </AlertDescription>
         </Alert>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Step 1: Basic Information */}
-          {currentStep === 1 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center">
-                  <User className="h-5 w-5 mr-2 text-primary" />
-                  Contact Information
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="create-name" className="text-sm font-medium">
-                      Full Name <span className="text-red-500">*</span>
-                    </Label>
-                    <div className="relative">
-                      <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="create-name"
-                        value={formData.name}
-                        onChange={(e) => handleInputChange('name', e.target.value)}
-                        placeholder="John Doe"
-                        className={`pl-10 ${errors.name ? 'border-red-500' : ''}`}
-                      />
-                    </div>
-                    {errors.name && (
-                      <p className="text-sm text-red-500">{errors.name}</p>
-                    )}
+          {/* Contact Information */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                <User className="h-5 w-5 mr-2 text-primary" />
+                Contact Information
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="firstName" className="text-sm font-medium">
+                    First Name <span className="text-red-500">*</span>
+                  </Label>
+                  <div className="relative">
+                    <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="firstName"
+                      value={formData.firstName}
+                      onChange={(e) => handleInputChange('firstName', e.target.value)}
+                      placeholder="John"
+                      className={`pl-10 ${errors.firstName ? 'border-red-500' : ''}`}
+                    />
                   </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="create-email" className="text-sm font-medium">
-                      Email Address <span className="text-red-500">*</span>
-                    </Label>
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="create-email"
-                        type="email"
-                        value={formData.email}
-                        onChange={(e) => handleInputChange('email', e.target.value)}
-                        placeholder="john@company.com"
-                        className={`pl-10 ${errors.email ? 'border-red-500' : ''}`}
-                      />
-                    </div>
-                    {errors.email && (
-                      <p className="text-sm text-red-500">{errors.email}</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="create-phone" className="text-sm font-medium">
-                      Phone Number
-                    </Label>
-                    <div className="relative">
-                      <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="create-phone"
-                        value={formData.phone}
-                        onChange={(e) => handleInputChange('phone', e.target.value)}
-                        placeholder="+1 (555) 123-4567"
-                        className="pl-10"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="create-company" className="text-sm font-medium">
-                      Company <span className="text-red-500">*</span>
-                    </Label>
-                    <div className="relative">
-                      <Building2 className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="create-company"
-                        value={formData.company}
-                        onChange={(e) => handleInputChange('company', e.target.value)}
-                        placeholder="Acme Corporation"
-                        className={`pl-10 ${errors.company ? 'border-red-500' : ''}`}
-                      />
-                    </div>
-                    {errors.company && (
-                      <p className="text-sm text-red-500">{errors.company}</p>
-                    )}
-                  </div>
+                  {errors.firstName && (
+                    <p className="text-sm text-red-500">{errors.firstName}</p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="create-industry" className="text-sm font-medium">
-                    Industry
+                  <Label htmlFor="lastName" className="text-sm font-medium">
+                    Last Name <span className="text-red-500">*</span>
                   </Label>
-                  <Select value={formData.industry} onValueChange={(value) => handleInputChange('industry', value)}>
+                  <div className="relative">
+                    <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="lastName"
+                      value={formData.lastName}
+                      onChange={(e) => handleInputChange('lastName', e.target.value)}
+                      placeholder="Doe"
+                      className={`pl-10 ${errors.lastName ? 'border-red-500' : ''}`}
+                    />
+                  </div>
+                  {errors.lastName && (
+                    <p className="text-sm text-red-500">{errors.lastName}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="email" className="text-sm font-medium">
+                    Email Address <span className="text-red-500">*</span>
+                  </Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="email"
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => handleInputChange('email', e.target.value)}
+                      placeholder="john.doe@company.com"
+                      className={`pl-10 ${errors.email ? 'border-red-500' : ''}`}
+                    />
+                  </div>
+                  {errors.email && (
+                    <p className="text-sm text-red-500">{errors.email}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="phone" className="text-sm font-medium">
+                    Phone Number <span className="text-red-500">*</span>
+                  </Label>
+                  <div className="relative">
+                    <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="phone"
+                      value={formData.phone}
+                      onChange={(e) => handleInputChange('phone', e.target.value)}
+                      placeholder="+1 (555) 123-4567"
+                      className={`pl-10 ${errors.phone ? 'border-red-500' : ''}`}
+                    />
+                  </div>
+                  {errors.phone && (
+                    <p className="text-sm text-red-500">{errors.phone}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="company" className="text-sm font-medium">
+                  Company <span className="text-red-500">*</span>
+                </Label>
+                <div className="relative">
+                  <Building2 className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="company"
+                    value={formData.company}
+                    onChange={(e) => handleInputChange('company', e.target.value)}
+                    placeholder="Acme Corporation"
+                    className={`pl-10 ${errors.company ? 'border-red-500' : ''}`}
+                  />
+                </div>
+                {errors.company && (
+                  <p className="text-sm text-red-500">{errors.company}</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Lead Details */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                <Tag className="h-5 w-5 mr-2 text-primary" />
+                Lead Details
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="source" className="text-sm font-medium">
+                    Lead Source <span className="text-red-500">*</span>
+                  </Label>
+                  <Select value={formData.source} onValueChange={(value) => handleInputChange('source', value)}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Select industry..." />
+                      <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {industries.map((industry) => (
-                        <SelectItem key={industry} value={industry}>
-                          {industry}
+                      {sources.map((source) => (
+                        <SelectItem key={source} value={source}>
+                          {source}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="status" className="text-sm font-medium">
+                    Initial Status
+                  </Label>
+                  <Select 
+                    value={formData.status} 
+                    onValueChange={(value: PrismaLeadStatus) => handleInputChange('status', value)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.values(PrismaLeadStatus).map((status) => (
+                        <SelectItem key={status} value={status}>
+                          {getStatusDisplayName(status)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {/* Approval Status */}
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Approval Status</Label>
+                <Select 
+                  value={formData.isApproved ? "approved" : "pending"}
+                  onValueChange={(value) => handleInputChange('isApproved', value === "approved")}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="approved">
+                      <div className="flex items-center">
+                        <div className="w-2 h-2 rounded-full bg-green-500 mr-2"></div>
+                        Approved (Immediate Access)
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="pending">
+                      <div className="flex items-center">
+                        <div className="w-2 h-2 rounded-full bg-yellow-500 mr-2"></div>
+                        Pending Approval
+                      </div>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Team Access */}
+          {teamMembers.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center">
+                  <Users className="h-5 w-5 mr-2 text-primary" />
+                  Team Access (Optional)
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    Select team members who should have access to this lead:
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {teamMembers.map((member) => (
+                      <div 
+                        key={member.id} 
+                        className="flex items-center space-x-2 p-3 border rounded-lg hover:bg-muted/30"
+                      >
+                        <input
+                          type="checkbox"
+                          id={`member-${member.id}`}
+                          checked={formData.accessibleByIds.includes(member.id)}
+                          onChange={(e) => handleTeamMemberSelection(member.id, e.target.checked)}
+                          className="rounded"
+                        />
+                        <label htmlFor={`member-${member.id}`} className="flex-1 cursor-pointer">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="font-medium">{member.name}</p>
+                              <p className="text-xs text-muted-foreground">{member.email}</p>
+                            </div>
+                            <span className="text-xs bg-muted px-2 py-1 rounded capitalize">
+                              {member.role.replace('_', ' ')}
+                            </span>
+                          </div>
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </CardContent>
             </Card>
           )}
 
-          {/* Step 2: Lead Details */}
-          {currentStep === 2 && (
-            <div className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Target className="h-5 w-5 mr-2 text-primary" />
-                    Lead Details & Assignment
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="create-source" className="text-sm font-medium">
-                        <Tag className="h-4 w-4 inline mr-1" />
-                        Source
-                      </Label>
-                      <Select value={formData.source} onValueChange={(value) => handleInputChange('source', value)}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {sources.map((source) => (
-                            <SelectItem key={source} value={source}>
-                              {source}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="create-priority" className="text-sm font-medium">
-                        Priority Level
-                      </Label>
-                      <Select value={formData.priority} onValueChange={(value: 'low' | 'medium' | 'high') => handleInputChange('priority', value)}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="low">
-                            <div className="flex items-center">
-                              <div className="w-2 h-2 rounded-full bg-green-500 mr-2"></div>
-                              Low Priority
-                            </div>
-                          </SelectItem>
-                          <SelectItem value="medium">
-                            <div className="flex items-center">
-                              <div className="w-2 h-2 rounded-full bg-yellow-500 mr-2"></div>
-                              Medium Priority
-                            </div>
-                          </SelectItem>
-                          <SelectItem value="high">
-                            <div className="flex items-center">
-                              <div className="w-2 h-2 rounded-full bg-red-500 mr-2"></div>
-                              High Priority
-                            </div>
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="create-status" className="text-sm font-medium">
-                        Initial Status
-                      </Label>
-                      <Select value={formData.status} onValueChange={(value: LeadStatus) => handleInputChange('status', value)}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {statuses.map((status) => (
-                            <SelectItem key={status} value={status}>
-                              {status.charAt(0).toUpperCase() + status.slice(1)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="create-value" className="text-sm font-medium">
-                        <DollarSign className="h-4 w-4 inline mr-1" />
-                        Estimated Value ($)
-                      </Label>
-                      <Input
-                        id="create-value"
-                        type="number"
-                        value={formData.value}
-                        onChange={(e) => handleInputChange('value', e.target.value)}
-                        placeholder="25000"
-                        className={errors.value ? "border-red-500" : ""}
-                      />
-                      {errors.value && (
-                        <p className="text-sm text-red-500">{errors.value}</p>
-                      )}
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="create-lead-score" className="text-sm font-medium">
-                        Lead Score (0-100)
-                      </Label>
-                      <Input
-                        id="create-lead-score"
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={formData.leadScore}
-                        onChange={(e) => handleInputChange('leadScore', e.target.value)}
-                        placeholder="50"
-                        className={errors.leadScore ? "border-red-500" : ""}
-                      />
-                      {errors.leadScore && (
-                        <p className="text-sm text-red-500">{errors.leadScore}</p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Team Assignment */}
-                  {teamMembers.length > 0 && (
-                    <div className="space-y-2">
-                      <Label htmlFor="create-owner" className="text-sm font-medium">
-                        <Users className="h-4 w-4 inline mr-1" />
-                        Assign to Team Member (Optional)
-                      </Label>
-                      <Select value={formData.owner} onValueChange={(value) => handleInputChange('owner', value)}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Leave unassigned or select team member..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="unassigned">Unassigned</SelectItem>
-                          {teamMembers.map((member) => (
-                            <SelectItem key={member.id} value={member.name}>
-                              <div className="flex items-center space-x-2">
-                                <User className="h-4 w-4" />
-                                <span>{member.name}</span>
-                                <Badge variant="outline" className="text-xs">
-                                  {member.role.replace('_', ' ')}
-                                </Badge>
-                              </div>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-
-                  <div className="space-y-2">
-                    <Label htmlFor="create-expected-close" className="text-sm font-medium">
-                      <Calendar className="h-4 w-4 inline mr-1" />
-                      Expected Close Date
-                    </Label>
-                    <Input
-                      id="create-expected-close"
-                      type="date"
-                      value={formData.expectedCloseDate}
-                      onChange={(e) => handleInputChange('expectedCloseDate', e.target.value)}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="create-notes" className="text-sm font-medium">
-                      Additional Notes
-                    </Label>
-                    <Textarea
-                      id="create-notes"
-                      value={formData.notes}
-                      onChange={(e) => handleInputChange('notes', e.target.value)}
-                      placeholder="Additional information about this lead, context, or special requirements..."
-                      rows={4}
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Summary Card */}
-              <Card className="border-2 border-primary/20">
-                <CardHeader>
-                  <CardTitle className="text-lg flex items-center">
-                    <CheckCircle className="h-5 w-5 mr-2 text-green-600" />
-                    Lead Summary
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <strong>Contact:</strong> {formData.name} ({formData.email})
-                    </div>
-                    <div>
-                      <strong>Company:</strong> {formData.company}
-                    </div>
-                    <div className="flex items-center">
-                      <strong>Priority:</strong>
-                      <Badge className={`ml-2 text-xs ${getPriorityColor(formData.priority)}`}>
-                        {formData.priority.charAt(0).toUpperCase() + formData.priority.slice(1)}
-                      </Badge>
-                    </div>
-                    <div>
-                      <strong>Value:</strong> {formData.value ? `$${parseInt(formData.value).toLocaleString()}` : 'Not specified'}
-                    </div>
-                    <div>
-                      <strong>Source:</strong> {formData.source}
-                    </div>
-                    <div>
-                      <strong>Assigned to:</strong> {formData.owner || 'Unassigned'}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          )}
-
           {/* Form Actions */}
-          <div className="flex justify-between pt-6 border-t">
-            <div className="flex space-x-2">
-              {currentStep > 1 && (
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={handlePrevious}
-                  disabled={isSubmitting || isValidating}
-                >
-                  Previous
-                </Button>
-              )}
-            </div>
-
-            <div className="flex space-x-2">
-              <Button 
-                type="button" 
-                variant="outline" 
-                onClick={onClose}
-                disabled={isSubmitting || isValidating}
-              >
-                <X className="h-4 w-4 mr-2" />
-                Cancel
-              </Button>
-
-              {currentStep == 2 ? (
-                <Button 
-                  type="button" 
-                  onClick={handleNext}
-                  className="gradient-primary text-white"
-                >
-                  Next Step
-                </Button>
-              ) : null}
-              {currentStep < 3 ? (
-                <Button 
-                  type="button" 
-                  onClick={handleNext}
-                  className="gradient-primary text-white"
-                >
-                  Next Step
-                </Button>
+          <div className="flex justify-end space-x-3 pt-6 border-t">
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={onClose}
+              disabled={isSubmitting || isValidating}
+            >
+              <X className="h-4 w-4 mr-2" />
+              Cancel
+            </Button>
+            <Button 
+              type="submit" 
+              disabled={isSubmitting || isValidating}
+              className="gradient-primary text-white min-w-[140px]"
+            >
+              {isSubmitting || isValidating ? (
+                <div className="flex items-center">
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  Creating...
+                </div>
               ) : (
-                <Button 
-                  type="submit" 
-                  disabled={isSubmitting || isValidating}
-                  className="gradient-primary text-white min-w-[140px]"
-                >
-                  {isSubmitting || isValidating ? (
-                    <div className="flex items-center">
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                      Creating...
-                    </div>
-                  ) : (
-                    <>
-                      <Plus className="h-4 w-4 mr-2" />
-                      Create Lead
-                    </>
-                  )}
-                </Button>
+                <>
+                  <Save className="h-4 w-4 mr-2" />
+                  Create Lead
+                </>
               )}
-            </div>
+            </Button>
           </div>
         </form>
       </DialogContent>
