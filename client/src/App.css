@@ -40,3 +40,52 @@
 .read-the-docs {
   color: #888;
 }
+
+/* eituku */
+@keyframes cursorJump {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(100px, -50px); }
+  50% { transform: translate(-80px, 30px); }
+  75% { transform: translate(60px, 80px); }
+  100% { transform: translate(0, 0); }
+}
+
+@keyframes glitch {
+  0% { filter: hue-rotate(0deg) brightness(1); }
+  10% { filter: hue-rotate(90deg) brightness(1.2); }
+  20% { filter: hue-rotate(180deg) brightness(0.8); }
+  30% { filter: hue-rotate(270deg) brightness(1.1); }
+  40% { filter: hue-rotate(360deg) brightness(0.9); }
+  50% { filter: hue-rotate(0deg) brightness(1); }
+}
+
+.cursor-bug {
+  animation: cursorJump 0.5s ease-in-out;
+}
+
+.glitch-bug {
+  animation: glitch 0.3s ease-in-out;
+}
+
+/* Random element shaking */
+.shake-bug {
+  animation: shake 0.1s ease-in-out infinite;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-2px); }
+  75% { transform: translateX(2px); }
+}
+
+/* Random color changes */
+.color-bug {
+  animation: colorChange 2s ease-in-out infinite;
+}
+
+@keyframes colorChange {
+  0% { color: inherit; }
+  33% { color: #ff0000; }
+  66% { color: #00ff00; }
+  100% { color: inherit; }
+}

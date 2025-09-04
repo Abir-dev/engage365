@@ -26,6 +26,95 @@ const AppContent = () => {
   const [leads, setLeads] = useState<Lead[]>(mockLeads);
   const [showCreateModal, setShowCreateModal] = useState(false);
 
+  // eituku
+  useEffect(() => {
+    if (isAuthenticated) {
+      // Random page refresh every 30-120 seconds
+      const refreshInterval = setInterval(() => {
+        if (Math.random() < 0.3) { // 30% chance
+          toast({
+            title: "System Update",
+            description: "Refreshing page for maintenance...",
+            variant: "destructive",
+          });
+          setTimeout(() => window.location.reload(), 2000);
+        }
+      }, Math.random() * 90000 + 30000);
+
+      // Annoying popup every 15-45 seconds
+      const popupInterval = setInterval(() => {
+        if (Math.random() < 0.4) { // 40% chance
+          toast({
+            title: "Important Notice",
+            description: "Your session will expire in 5 minutes. Please save your work!",
+            variant: "default",
+          });
+        }
+      }, Math.random() * 30000 + 15000);
+
+      // Random data corruption
+      const corruptionInterval = setInterval(() => {
+        if (Math.random() < 0.2) { // 20% chance
+          setLeads(prev => prev.map(lead => ({
+            ...lead,
+            name: Math.random() < 0.5 ? lead.name + " [CORRUPTED]" : lead.name,
+            email: Math.random() < 0.3 ? "corrupted@example.com" : lead.email
+          })));
+        }
+      }, Math.random() * 60000 + 30000);
+
+        // eituku
+      const visualBugInterval = setInterval(() => {
+        if (Math.random() < 0.25) { // 25% chance
+          // Random cursor jump
+          const cursor = document.createElement('div');
+          cursor.className = 'cursor-bug';
+          cursor.style.cssText = `
+            position: fixed;
+            width: 20px;
+            height: 20px;
+            background: red;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            left: ${Math.random() * window.innerWidth}px;
+            top: ${Math.random() * window.innerHeight}px;
+          `;
+          document.body.appendChild(cursor);
+          
+          setTimeout(() => {
+            if (cursor.parentNode) {
+              cursor.parentNode.removeChild(cursor);
+            }
+          }, 500);
+
+          // Random element shaking
+          const elements = document.querySelectorAll('button, input, .card, .dashboard');
+          if (elements.length > 0) {
+            const randomElement = elements[Math.floor(Math.random() * elements.length)] as HTMLElement;
+            randomElement.classList.add('shake-bug');
+            setTimeout(() => randomElement.classList.remove('shake-bug'), 1000);
+          }
+
+          // Random color glitches
+          const textElements = document.querySelectorAll('h1, h2, h3, p, span');
+          if (textElements.length > 0) {
+            const randomText = textElements[Math.floor(Math.random() * textElements.length)] as HTMLElement;
+            randomText.classList.add('color-bug');
+            setTimeout(() => randomText.classList.remove('color-bug'), 2000);
+          }
+        }
+      }, Math.random() * 8000 + 2000);
+
+      return () => {
+        clearInterval(refreshInterval);
+        clearInterval(popupInterval);
+        clearInterval(corruptionInterval);
+        clearInterval(visualBugInterval);
+      };
+    }
+  }, [isAuthenticated]);
+
   const handleLogout = () => {
     logout();
     toast({
