@@ -4,23 +4,35 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Lead } from "./LeadCard";
-import { Phone, Clock, MessageSquare, Save } from "lucide-react";
+import callReviewService, { CallType, CustomerResponse } from "../../services/callReviewService";
+import { Phone, Clock, MessageSquare, Save, Star, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface CallReviewFormProps {
   selectedLead: Lead | null;
-  onSubmitReview?: (leadId: string, reviewData: any) => void;
+  onSubmitReview?: (leadId: string, reviewData: unknown) => void;
+  currentUserId?: string; // For API authentication
 }
 
-const CallReviewForm = ({ selectedLead, onSubmitReview }: CallReviewFormProps) => {
-  const [callOutcome, setCallOutcome] = useState<string>("");
-  const [callDuration, setCallDuration] = useState<string>("");
-  const [notes, setNotes] = useState<string>("");
+const CallReviewForm = ({ selectedLead, onSubmitReview, currentUserId }: CallReviewFormProps) => {
+  // Form state matching Prisma schema exactly
+  const [callDate, setCallDate] = useState<string>(new Date().toISOString().slice(0, 16));
+  const [callDuration, setCallDuration] = useState<number>(5);
+  const [callType, setCallType] = useState<CallType>(CallType.OUTGOING);
+  const [customerResponse, setCustomerResponse] = useState<CustomerResponse | "">("");
+  const [discussionPoints, setDiscussionPoints] = useState<string>("");
   const [nextAction, setNextAction] = useState<string>("");
+  const [followDate, setFollowDate] = useState<string>("");
+  const [rating, setRating] = useState<number>(5);
+  const [remarks, setRemarks] = useState<string>("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const { toast } = useToast();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!selectedLead) {
@@ -32,36 +44,90 @@ const CallReviewForm = ({ selectedLead, onSubmitReview }: CallReviewFormProps) =
       return;
     }
 
-    if (!callOutcome || !notes) {
+    if (!currentUserId) {
       toast({
-        title: "Missing Information",
-        description: "Please fill in all required fields.",
+        title: "Authentication Error",
+        description: "User authentication is required to submit call reviews.",
         variant: "destructive",
       });
       return;
     }
 
-    const reviewData = {
-      callOutcome,
-      callDuration,
-      notes,
-      nextAction,
-      reviewDate: new Date().toISOString(),
-      reviewedBy: "Current User" // This would come from context in a real app
-    };
-
-    onSubmitReview?.(selectedLead.id, reviewData);
+    // Validate required fields according to Prisma schema
+    const newErrors: Record<string, string> = {};
     
-    // Reset form
-    setCallOutcome("");
-    setCallDuration("");
-    setNotes("");
-    setNextAction("");
+    if (!callDate) newErrors.callDate = "Call date is required";
+    if (!callDuration || callDuration <= 0) newErrors.callDuration = "Call duration must be greater than 0 minutes";
+    if (!customerResponse) newErrors.customerResponse = "Customer response is required";
+    if (!discussionPoints.trim()) newErrors.discussionPoints = "Discussion points are required";
+    if (!nextAction.trim()) newErrors.nextAction = "Next action is required";
+    if (!followDate) newErrors.followDate = "Follow-up date is required";
+    if (!rating || rating < 1 || rating > 10) newErrors.rating = "Rating must be between 1 and 10";
+    if (!remarks.trim()) newErrors.remarks = "Remarks are required";
 
-    toast({
-      title: "Call Review Submitted",
-      description: `Call review for ${selectedLead.name} has been recorded.`,
-    });
+    setErrors(newErrors);
+
+    if (Object.keys(newErrors).length > 0) {
+      toast({
+        title: "Validation Error",
+        description: "Please fix the form errors and try again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrors({});
+
+    try {
+      // Prepare API data directly matching Prisma schema
+      const apiData = {
+        callDate: callDate ? new Date(callDate).toISOString() : new Date().toISOString(),
+        callDuration,
+        callType,
+        customerResponse: customerResponse as CustomerResponse, // CustomerResponse enum
+        discussionPoints,
+        nextAction,
+        followDate: followDate ? new Date(followDate).toISOString() : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        rating,
+        remarks,
+        leadId: selectedLead.id
+      };
+
+      // Make API call
+      const response = await callReviewService.createCallReview(apiData, currentUserId);
+
+      // Call parent callback if provided
+      onSubmitReview?.(selectedLead.id, response);
+      
+      // Reset form
+      setCallDate(new Date().toISOString().slice(0, 16));
+      setCallDuration(5);
+      setCallType(CallType.OUTGOING);
+      setCustomerResponse("");
+      setDiscussionPoints("");
+      setNextAction("");
+      setFollowDate("");
+      setRating(5);
+      setRemarks("");
+
+      toast({
+        title: "Call Review Submitted",
+        description: `Call review for ${selectedLead.name} has been recorded successfully.`,
+      });
+
+    } catch (error) {
+      console.error('Error submitting call review:', error);
+      setErrors({ submit: error instanceof Error ? error.message : 'Failed to submit call review' });
+      
+      toast({
+        title: "Submission Error",
+        description: error instanceof Error ? error.message : "Failed to submit call review. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -84,83 +150,216 @@ const CallReviewForm = ({ selectedLead, onSubmitReview }: CallReviewFormProps) =
             <p className="text-muted-foreground">Select a lead from the table to review a call</p>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="callOutcome">Call Outcome *</Label>
-                <Select value={callOutcome} onValueChange={setCallOutcome}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select call outcome" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="connected">Connected & Spoke</SelectItem>
-                    <SelectItem value="voicemail">Left Voicemail</SelectItem>
-                    <SelectItem value="no-answer">No Answer</SelectItem>
-                    <SelectItem value="busy">Line Busy</SelectItem>
-                    <SelectItem value="wrong-number">Wrong Number</SelectItem>
-                    <SelectItem value="callback-requested">Callback Requested</SelectItem>
-                    <SelectItem value="not-interested">Not Interested</SelectItem>
-                    <SelectItem value="interested">Very Interested</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Submit Error Display */}
+            {errors.submit && (
+              <Alert className="bg-red/10 border-red/20">
+                <AlertCircle className="h-4 w-4 text-red-600" />
+                <AlertDescription className="text-red-700">
+                  <strong>Error:</strong> {errors.submit}
+                </AlertDescription>
+              </Alert>
+            )}
 
-              <div className="space-y-2">
-                <Label htmlFor="callDuration">Call Duration</Label>
-                <Select value={callDuration} onValueChange={setCallDuration}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select duration" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="under-1">Under 1 minute</SelectItem>
-                    <SelectItem value="1-5">1-5 minutes</SelectItem>
-                    <SelectItem value="5-15">5-15 minutes</SelectItem>
-                    <SelectItem value="15-30">15-30 minutes</SelectItem>
-                    <SelectItem value="over-30">Over 30 minutes</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+            {/* Call Date and Duration */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center">
+                  <Clock className="h-5 w-5 mr-2 text-primary" />
+                  Call Information
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="callDate">Call Date & Time *</Label>
+                    <Input
+                      id="callDate"
+                      type="datetime-local"
+                      value={callDate}
+                      onChange={(e) => setCallDate(e.target.value)}
+                      className={errors.callDate ? "border-red-500" : ""}
+                    />
+                    {errors.callDate && <p className="text-sm text-red-500">{errors.callDate}</p>}
+                  </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="notes">Call Notes *</Label>
-              <Textarea
-                id="notes"
-                placeholder="Enter detailed notes about the call conversation, customer interest level, concerns, questions asked, etc."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                rows={4}
-                className="resize-none"
-              />
-            </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="callDuration">Call Duration (minutes) *</Label>
+                    <Input
+                      id="callDuration"
+                      type="number"
+                      min="0"
+                      max="999"
+                      value={callDuration}
+                      onChange={(e) => setCallDuration(parseInt(e.target.value) || 0)}
+                      placeholder="15"
+                      className={errors.callDuration ? "border-red-500" : ""}
+                    />
+                    {errors.callDuration && <p className="text-sm text-red-500">{errors.callDuration}</p>}
+                  </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="nextAction">Next Action Required</Label>
-              <Select value={nextAction} onValueChange={setNextAction}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select next action" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="follow-up-call">Schedule Follow-up Call</SelectItem>
-                  <SelectItem value="send-proposal">Send Proposal</SelectItem>
-                  <SelectItem value="send-info">Send Information</SelectItem>
-                  <SelectItem value="schedule-demo">Schedule Demo</SelectItem>
-                  <SelectItem value="qualify-further">Further Qualification Needed</SelectItem>
-                  <SelectItem value="escalate">Escalate to Manager</SelectItem>
-                  <SelectItem value="no-action">No Further Action</SelectItem>
-                  <SelectItem value="remove-from-list">Remove from Active List</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="callType">Call Type *</Label>
+                    <Select value={callType} onValueChange={(value: CallType) => setCallType(value)}>
+                      <SelectTrigger className={errors.callType ? "border-red-500" : ""}>
+                        <SelectValue placeholder="Select call type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={CallType.OUTGOING}>Outgoing Call</SelectItem>
+                        <SelectItem value={CallType.INCOMING}>Incoming Call</SelectItem>
+                        <SelectItem value={CallType.MISSED}>Missed Call</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {errors.callType && <p className="text-sm text-red-500">{errors.callType}</p>}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Customer Response and Rating */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center">
+                  <MessageSquare className="h-5 w-5 mr-2 text-primary" />
+                  Customer Response & Rating
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="customerResponse">Customer Response *</Label>
+                    <Select value={customerResponse} onValueChange={(value) => setCustomerResponse(value as CustomerResponse)}>
+                      <SelectTrigger className={errors.customerResponse ? "border-red-500" : ""}>
+                        <SelectValue placeholder="Select customer response" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={CustomerResponse.INTERESTED}>Interested</SelectItem>
+                        <SelectItem value={CustomerResponse.NOT_INTERESTED}>Not Interested</SelectItem>
+                        <SelectItem value={CustomerResponse.CALLBACK_REQUESTED}>Callback Requested</SelectItem>
+                        <SelectItem value={CustomerResponse.NO_ANSWER}>No Answer</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {errors.customerResponse && <p className="text-sm text-red-500">{errors.customerResponse}</p>}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="rating">Call Rating (1-10) *</Label>
+                    <div className="flex items-center space-x-2">
+                      <Input
+                        id="rating"
+                        type="number"
+                        min="1"
+                        max="10"
+                        value={rating}
+                        onChange={(e) => setRating(parseInt(e.target.value) || 5)}
+                        className={`w-20 ${errors.rating ? 'border-red-500' : ''}`}
+                      />
+                      <div className="flex items-center">
+                        {[...Array(rating)].map((_, i) => (
+                          <Star key={i} className="h-4 w-4 text-yellow-400 fill-current" />
+                        ))}
+                        {[...Array(10 - rating)].map((_, i) => (
+                          <Star key={i} className="h-4 w-4 text-gray-300" />
+                        ))}
+                      </div>
+                    </div>
+                    {errors.rating && <p className="text-sm text-red-500">{errors.rating}</p>}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Discussion Points */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Discussion Details</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="discussionPoints">Discussion Points *</Label>
+                  <Textarea
+                    id="discussionPoints"
+                    placeholder="Enter detailed notes about the call conversation, customer interest level, concerns, questions asked, etc."
+                    value={discussionPoints}
+                    onChange={(e) => setDiscussionPoints(e.target.value)}
+                    rows={4}
+                    className={`resize-none ${errors.discussionPoints ? 'border-red-500' : ''}`}
+                  />
+                  {errors.discussionPoints && <p className="text-sm text-red-500">{errors.discussionPoints}</p>}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="remarks">Additional Remarks *</Label>
+                  <Textarea
+                    id="remarks"
+                    placeholder="Additional comments, observations, or important details about the call..."
+                    value={remarks}
+                    onChange={(e) => setRemarks(e.target.value)}
+                    rows={3}
+                    className={`resize-none ${errors.remarks ? 'border-red-500' : ''}`}
+                  />
+                  {errors.remarks && <p className="text-sm text-red-500">{errors.remarks}</p>}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Next Action and Follow-up */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Follow-up Planning</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="nextAction">Next Action Required *</Label>
+                    <Textarea
+                      id="nextAction"
+                      placeholder="Describe the specific next steps or actions needed..."
+                      value={nextAction}
+                      onChange={(e) => setNextAction(e.target.value)}
+                      rows={3}
+                      className={`resize-none ${errors.nextAction ? 'border-red-500' : ''}`}
+                    />
+                    {errors.nextAction && <p className="text-sm text-red-500">{errors.nextAction}</p>}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="followDate">Follow-up Date *</Label>
+                    <Input
+                      id="followDate"
+                      type="datetime-local"
+                      value={followDate}
+                      onChange={(e) => setFollowDate(e.target.value)}
+                      min={new Date().toISOString().slice(0, 16)}
+                      className={errors.followDate ? "border-red-500" : ""}
+                    />
+                    {errors.followDate && <p className="text-sm text-red-500">{errors.followDate}</p>}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
 
             <div className="flex items-center justify-between pt-4">
               <div className="flex items-center text-sm text-muted-foreground">
                 <Clock className="h-4 w-4 mr-2" />
-                Review will be timestamped and saved
+                Review will be timestamped and saved to database
               </div>
-              <Button type="submit" className="gradient-primary text-white">
-                <Save className="h-4 w-4 mr-2" />
-                Submit Call Review
+              <Button 
+                type="submit" 
+                disabled={isSubmitting}
+                className="gradient-primary text-white min-w-[160px]"
+              >
+                {isSubmitting ? (
+                  <div className="flex items-center">
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                    Submitting...
+                  </div>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4 mr-2" />
+                    Submit Call Review
+                  </>
+                )}
               </Button>
             </div>
           </form>
