@@ -1,0 +1,325 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import LeadTable from "./LeadTable";
+import CallReviewForm from "./CallReviewForm";
+import { Lead } from "./LeadCard";
+import StatusBadge from "./StatusBadge";
+import { Users, Target, Phone, UserCheck, Settings } from "lucide-react";
+
+interface TeamLeadDashboardProps {
+  leads: Lead[];
+  currentUser: any;
+  teamMembers: any[];
+  onAssignLeads?: (leadIds: string[], assigneeId: string) => void;
+  onViewLead?: (lead: Lead) => void;
+  onEditLead?: (lead: Lead) => void;
+  onSubmitCallReview?: (leadId: string, reviewData: any) => void;
+}
+
+const TeamLeadDashboard = ({ 
+  leads, 
+  currentUser, 
+  teamMembers,
+  onAssignLeads, 
+  onViewLead, 
+  onEditLead,
+  onSubmitCallReview 
+}: TeamLeadDashboardProps) => {
+  const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
+  const [assigneeId, setAssigneeId] = useState<string>("");
+  const [selectedLeadForReview, setSelectedLeadForReview] = useState<Lead | null>(null);
+
+  // Filter leads for team (assigned to TL or team members)
+  const teamLeads = leads.filter(lead => 
+    lead.owner === currentUser?.name || 
+    teamMembers.some(member => member.name === lead.owner)
+  );
+
+  const unassignedLeads = leads.filter(lead => !lead.owner);
+  const myLeads = leads.filter(lead => lead.owner === currentUser?.name);
+
+  const teamStats = {
+    total: teamLeads.length,
+    unassigned: unassignedLeads.length,
+    qualified: teamLeads.filter(l => l.status === 'qualified').length,
+    totalValue: teamLeads.reduce((sum, lead) => sum + (lead.value || 0), 0)
+  };
+
+  const handleBulkAssign = () => {
+    if (selectedLeads.length > 0 && assigneeId) {
+      onAssignLeads?.(selectedLeads, assigneeId);
+      setSelectedLeads([]);
+      setAssigneeId("");
+    }
+  };
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  const recentActivity = teamLeads
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .slice(0, 5);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground">Team Dashboard</h1>
+          <p className="text-muted-foreground">Manage your team and assign leads efficiently</p>
+        </div>
+        <div className="flex items-center space-x-3">
+          <Badge variant="outline" className="px-3 py-1">
+            <Users className="h-4 w-4 mr-2" />
+            {teamMembers.length} Team Members
+          </Badge>
+          <Button className="gradient-primary text-white shadow-glow">
+            <Phone className="h-4 w-4 mr-2" />
+            Team Report
+          </Button>
+        </div>
+      </div>
+
+      {/* Quick Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="crm-card">
+          <CardContent className="p-6">
+            <div className="flex items-center space-x-3">
+              <div className="p-2 bg-primary/10 rounded-lg">
+                <Users className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Team Leads</p>
+                <p className="text-2xl font-bold">{teamStats.total}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="crm-card">
+          <CardContent className="p-6">
+            <div className="flex items-center space-x-3">
+              <div className="p-2 bg-warning/10 rounded-lg">
+                <UserCheck className="h-5 w-5 text-warning" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Unassigned</p>
+                <p className="text-2xl font-bold">{teamStats.unassigned}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="crm-card">
+          <CardContent className="p-6">
+            <div className="flex items-center space-x-3">
+              <div className="p-2 bg-success/10 rounded-lg">
+                <Target className="h-5 w-5 text-success" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Qualified</p>
+                <p className="text-2xl font-bold">{teamStats.qualified}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="crm-card">
+          <CardContent className="p-6">
+            <div className="flex items-center space-x-3">
+              <div className="p-2 bg-primary/10 rounded-lg">
+                <Target className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Pipeline Value</p>
+                <p className="text-2xl font-bold">${(teamStats.totalValue / 1000).toFixed(0)}K</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Main Content */}
+      <Tabs defaultValue="team" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="team">Team Overview</TabsTrigger>
+          <TabsTrigger value="unassigned" className="relative">
+            Unassigned
+            {unassignedLeads.length > 0 && (
+              <Badge variant="secondary" className="ml-2 text-xs">
+                {unassignedLeads.length}
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="my-leads">My Leads</TabsTrigger>
+          <TabsTrigger value="call-review">
+            <Phone className="h-4 w-4 mr-2" />
+            Call Review
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="team" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Team Leads Table */}
+            <div className="lg:col-span-2">
+              <Card className="crm-card">
+                <CardHeader>
+                  <CardTitle className="text-lg font-semibold">Team Leads</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <LeadTable 
+                    leads={teamLeads}
+                    onViewDetails={onViewLead}
+                    onEdit={onEditLead}
+                    showBulkActions={true}
+                    userRole="team_lead"
+                    selectedLeads={selectedLeads}
+                    onSelectMultiple={setSelectedLeads}
+                  />
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Team Activity */}
+            <Card className="crm-card">
+              <CardHeader>
+                <CardTitle className="text-lg font-semibold">Recent Team Activity</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {recentActivity.map((lead) => (
+                  <div key={lead.id} className="p-3 bg-muted/30 rounded-lg space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="font-medium text-sm">{lead.name}</div>
+                      <StatusBadge status={lead.status} />
+                    </div>
+                    <div className="text-xs text-muted-foreground">{lead.company}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {lead.owner} • {formatDate(lead.updatedAt)}
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="unassigned">
+          <Card className="crm-card">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg font-semibold flex items-center">
+                    <UserCheck className="h-5 w-5 mr-2 text-warning" />
+                    Unassigned Leads ({unassignedLeads.length})
+                  </CardTitle>
+                  <p className="text-muted-foreground text-sm mt-1">
+                    Assign these leads to your team members
+                  </p>
+                </div>
+                {selectedLeads.length > 0 && (
+                  <div className="flex items-center space-x-2">
+                    <Select value={assigneeId} onValueChange={setAssigneeId}>
+                      <SelectTrigger className="w-[180px]">
+                        <SelectValue placeholder="Select assignee" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {teamMembers.map((member) => (
+                          <SelectItem key={member.id} value={member.id}>
+                            {member.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button size="sm" onClick={handleBulkAssign} disabled={!assigneeId}>
+                      <Settings className="h-4 w-4 mr-2" />
+                      Assign ({selectedLeads.length})
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent>
+              {unassignedLeads.length > 0 ? (
+                <LeadTable 
+                  leads={unassignedLeads}
+                  onViewDetails={onViewLead}
+                  onEdit={onEditLead}
+                  showBulkActions={true}
+                  userRole="team_lead"
+                  selectedLeads={selectedLeads}
+                  onSelectMultiple={setSelectedLeads}
+                />
+              ) : (
+                <div className="text-center py-12">
+                  <UserCheck className="h-12 w-12 text-success mx-auto mb-4" />
+                  <p className="text-muted-foreground">All leads are assigned</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="my-leads">
+          <Card className="crm-card">
+            <CardHeader>
+              <CardTitle className="text-lg font-semibold">My Leads ({myLeads.length})</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <LeadTable 
+                leads={myLeads}
+                onViewDetails={onViewLead}
+                onEdit={onEditLead}
+                userRole="team_lead"
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="call-review" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Team Lead Selection Table */}
+            <Card className="crm-card">
+              <CardHeader>
+                <CardTitle className="text-lg font-semibold flex items-center">
+                  <Phone className="h-5 w-5 mr-2 text-primary" />
+                  Team Call Reviews
+                </CardTitle>
+                <p className="text-muted-foreground text-sm">
+                  Review calls made by your team members
+                </p>
+              </CardHeader>
+              <CardContent>
+                <LeadTable 
+                  leads={teamLeads}
+                  onViewDetails={onViewLead}
+                  onEdit={onEditLead}
+                  userRole="team_lead"
+                  onSelectLead={setSelectedLeadForReview}
+                  selectedLead={selectedLeadForReview}
+                />
+              </CardContent>
+            </Card>
+
+            {/* Call Review Form */}
+            <CallReviewForm 
+              selectedLead={selectedLeadForReview} 
+              onSubmitReview={onSubmitCallReview}
+            />
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+};
+
+export default TeamLeadDashboard;
