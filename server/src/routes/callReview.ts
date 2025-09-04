@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { callReviewController } from '../controller/callReviewController';
-import { authenticateToken } from '../middleware/auth';
+import { authenticateUser } from '../middleware/auth';
 
 const router = Router();
 
 // Apply authentication middleware to all routes
-router.use(authenticateToken);
+router.use(authenticateUser);
 
 /**
  * @route   POST /api/call-reviews
