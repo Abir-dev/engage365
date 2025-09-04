@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { UserPlus, Mail, User, Building, Shield } from "lucide-react";
+import { UserPlus, Mail, User, Shield, Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface CreateEmployeeModalProps {
@@ -14,13 +14,12 @@ interface CreateEmployeeModalProps {
 
 const CreateEmployeeModal = ({ onCreateEmployee, trigger }: CreateEmployeeModalProps) => {
   const [open, setOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     role: "",
-    department: "",
-    phone: "",
-    startDate: ""
+    password: ""
   });
   const { toast } = useToast();
 
@@ -31,16 +30,18 @@ const CreateEmployeeModal = ({ onCreateEmployee, trigger }: CreateEmployeeModalP
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsLoading(true);
 
     // Basic validation
-    if (!formData.name || !formData.email || !formData.role || !formData.department) {
+    if (!formData.name || !formData.email || !formData.role || !formData.password) {
       toast({
         title: "Missing Information",
-        description: "Please fill in all required fields.",
+        description: "Please fill in all required fields including password.",
         variant: "destructive",
       });
+      setIsLoading(false);
       return;
     }
 
@@ -52,34 +53,89 @@ const CreateEmployeeModal = ({ onCreateEmployee, trigger }: CreateEmployeeModalP
         description: "Please enter a valid email address.",
         variant: "destructive",
       });
+      setIsLoading(false);
       return;
     }
 
-    const employeeData = {
-      id: `emp-${Date.now()}`,
-      ...formData,
-      avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${formData.name}`,
-      createdAt: new Date().toISOString(),
-      status: "active"
-    };
+    // Password validation
+    if (formData.password.length < 6) {
+      toast({
+        title: "Weak Password",
+        description: "Password must be at least 6 characters long.",
+        variant: "destructive",
+      });
+      setIsLoading(false);
+      return;
+    }
 
-    onCreateEmployee?.(employeeData);
+    try {
+      // Map role to server format
+      const roleMapping: { [key: string]: string } = {
+        'employee': 'EMPLOYEE',
+        'team_lead': 'TEAM_LEAD',
+        'admin': 'ADMIN'
+      };
 
-    toast({
-      title: "Employee Created",
-      description: `${formData.name} has been added to the system.`,
-    });
+      const serverRole = roleMapping[formData.role] || 'EMPLOYEE';
 
-    // Reset form and close modal
-    setFormData({
-      name: "",
-      email: "",
-      role: "",
-      department: "",
-      phone: "",
-      startDate: ""
-    });
-    setOpen(false);
+      // Register user via API
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/auth/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          username: formData.name,
+          email: formData.email,
+          password: formData.password,
+          role: serverRole
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to register user');
+      }
+
+      const result = await response.json();
+
+      // Create employee data for local state
+      const employeeData = {
+        id: result.user?.id || `emp-${Date.now()}`,
+        name: formData.name,
+        email: formData.email,
+        role: formData.role,
+        avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${formData.name}`,
+        createdAt: new Date().toISOString(),
+        status: "active"
+      };
+
+      onCreateEmployee?.(employeeData);
+
+      toast({
+        title: "Employee Created Successfully",
+        description: `${formData.name} has been registered and added to the system.`,
+      });
+
+      // Reset form and close modal
+      setFormData({
+        name: "",
+        email: "",
+        role: "",
+        password: ""
+      });
+      setOpen(false);
+
+    } catch (error: any) {
+      console.error('Registration error:', error);
+      toast({
+        title: "Registration Failed",
+        description: error.message || "Failed to create employee. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const defaultTrigger = (
@@ -153,55 +209,28 @@ const CreateEmployeeModal = ({ onCreateEmployee, trigger }: CreateEmployeeModalP
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="department" className="flex items-center">
-                <Building className="h-4 w-4 mr-2" />
-                Department *
+              <Label htmlFor="password" className="flex items-center">
+                <Lock className="h-4 w-4 mr-2" />
+                Password *
               </Label>
-              <Select value={formData.department} onValueChange={(value) => handleInputChange("department", value)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select department" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Sales">Sales</SelectItem>
-                  <SelectItem value="Marketing">Marketing</SelectItem>
-                  <SelectItem value="Customer Success">Customer Success</SelectItem>
-                  <SelectItem value="Business Development">Business Development</SelectItem>
-                  <SelectItem value="Inside Sales">Inside Sales</SelectItem>
-                  <SelectItem value="Account Management">Account Management</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="phone">Phone Number</Label>
               <Input
-                id="phone"
-                placeholder="+1 (555) 123-4567"
-                value={formData.phone}
-                onChange={(e) => handleInputChange("phone", e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="startDate">Start Date</Label>
-              <Input
-                id="startDate"
-                type="date"
-                value={formData.startDate}
-                onChange={(e) => handleInputChange("startDate", e.target.value)}
+                id="password"
+                type="password"
+                placeholder="Enter password (min 6 characters)"
+                value={formData.password}
+                onChange={(e) => handleInputChange("password", e.target.value)}
+                required
               />
             </div>
           </div>
 
           <div className="flex items-center justify-between pt-6">
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={isLoading}>
               Cancel
             </Button>
-            <Button type="submit" className="gradient-primary text-white">
+            <Button type="submit" className="gradient-primary text-white" disabled={isLoading}>
               <UserPlus className="h-4 w-4 mr-2" />
-              Create Employee
+              {isLoading ? "Creating..." : "Create Employee"}
             </Button>
           </div>
         </form>
