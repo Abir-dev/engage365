@@ -74,6 +74,7 @@ interface UserContextType {
   clearError: () => void;
   isAuthenticated: boolean;
   retryAuth: () => Promise<void>;
+  setIsAuthenticated: (auth: boolean) => void;
 }
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
@@ -376,6 +377,11 @@ export function UserProvider({ children }: { children: ReactNode }) {
     updateProfile,
     clearError,
     isAuthenticated: !!state.user,
+    setIsAuthenticated: (auth: boolean) => {
+      if (!auth) {
+        logout();
+      }
+    },
     retryAuth,
   };
 

@@ -10,29 +10,32 @@ import EmployeeDashboard from "@/components/crm/EmployeeDashboard";
 import CreateLeadModal from "@/components/crm/CreateLeadModal";
 import { Lead } from "@/components/crm/LeadCard";
 import { mockLeads, mockUsers, mockAnalytics } from "@/data/mockData";
+import { UserProvider, useUser } from "./contexts/UserContext";
 
 interface User {
   id: string;
   name: string;
   email: string;
-  role: 'admin' | 'team_lead' | 'employee';
+  role: "admin" | "team_lead" | "employee";
   department: string;
   avatar?: string;
 }
 
 const App = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [leads, setLeads] = useState<Lead[]>(mockLeads);
   const [showCreateModal, setShowCreateModal] = useState(false);
-
-  const handleLogin = (role: 'admin' | 'team_lead' | 'employee', userData: any) => {
+  const{ user , isAuthenticated,setIsAuthenticated} = useUser()
+  const handleLogin = (
+    role: "admin" | "team_lead" | "employee",
+    userData: any
+  ) => {
     setCurrentUser({ ...userData, role });
     setIsAuthenticated(true);
-    
+
     toast({
       title: "Welcome to Engage365!",
-      description: `Logged in as ${userData.name} (${role.replace('_', ' ')})`,
+      description: `Logged in as ${userData.name} (${role.replace("_", " ")})`,
     });
   };
 
@@ -50,34 +53,44 @@ const App = () => {
       id: Math.random().toString(36).substr(2, 9),
       name: newLead.name!,
       email: newLead.email!,
-      phone: newLead.phone || '',
+      phone: newLead.phone || "",
       company: newLead.company!,
-      status: newLead.status as any || 'pending',
+      status: (newLead.status as any) || "pending",
       createdAt: newLead.createdAt!,
       updatedAt: newLead.updatedAt!,
-      source: newLead.source || 'Website Form',
+      source: newLead.source || "Website Form",
       value: newLead.value,
       priority: newLead.priority,
       notes: newLead.notes,
-      owner: currentUser?.role === 'admin' ? undefined : currentUser?.name
+      owner: currentUser?.role === "admin" ? undefined : currentUser?.name,
     };
 
-    setLeads(prev => [lead, ...prev]);
-    
+    setLeads((prev) => [lead, ...prev]);
+
     toast({
       title: "Lead Created",
-      description: `${lead.name} has been ${lead.status === 'pending' ? 'submitted for approval' : 'added to your leads'}`,
+      description: `${lead.name} has been ${
+        lead.status === "pending"
+          ? "submitted for approval"
+          : "added to your leads"
+      }`,
     });
   };
 
   const handleApproveLead = (leadId: string) => {
-    setLeads(prev => prev.map(lead => 
-      lead.id === leadId 
-        ? { ...lead, status: 'new' as any, updatedAt: new Date().toISOString() }
-        : lead
-    ));
-    
-    const lead = leads.find(l => l.id === leadId);
+    setLeads((prev) =>
+      prev.map((lead) =>
+        lead.id === leadId
+          ? {
+              ...lead,
+              status: "new" as any,
+              updatedAt: new Date().toISOString(),
+            }
+          : lead
+      )
+    );
+
+    const lead = leads.find((l) => l.id === leadId);
     toast({
       title: "Lead Approved",
       description: `${lead?.name} has been approved and is now active`,
@@ -85,35 +98,41 @@ const App = () => {
   };
 
   const handleRejectLead = (leadId: string) => {
-    setLeads(prev => prev.filter(lead => lead.id !== leadId));
-    
-    const lead = leads.find(l => l.id === leadId);
+    setLeads((prev) => prev.filter((lead) => lead.id !== leadId));
+
+    const lead = leads.find((l) => l.id === leadId);
     toast({
-      title: "Lead Rejected", 
+      title: "Lead Rejected",
       description: `${lead?.name} has been rejected and removed`,
-      variant: "destructive"
+      variant: "destructive",
     });
   };
 
   const handleCreateEmployee = (employeeData: any) => {
-    console.log('Creating employee:', employeeData);
+    console.log("Creating employee:", employeeData);
     // In a real app, this would be handled by the backend
   };
 
   const handleCallReview = (leadId: string, reviewData: any) => {
-    console.log('Call review submitted:', leadId, reviewData);
+    console.log("Call review submitted:", leadId, reviewData);
     // In a real app, this would be handled by the backend
   };
 
   const handleAssignLeads = (leadIds: string[], assigneeId: string) => {
-    const assignee = mockUsers.find(u => u.id === assigneeId);
-    
-    setLeads(prev => prev.map(lead => 
-      leadIds.includes(lead.id)
-        ? { ...lead, owner: assignee?.name, updatedAt: new Date().toISOString() }
-        : lead
-    ));
-    
+    const assignee = mockUsers.find((u) => u.id === assigneeId);
+
+    setLeads((prev) =>
+      prev.map((lead) =>
+        leadIds.includes(lead.id)
+          ? {
+              ...lead,
+              owner: assignee?.name,
+              updatedAt: new Date().toISOString(),
+            }
+          : lead
+      )
+    );
+
     toast({
       title: "Leads Assigned",
       description: `${leadIds.length} lead(s) assigned to ${assignee?.name}`,
@@ -137,16 +156,20 @@ const App = () => {
   // Calculate analytics based on current leads
   const analytics = {
     totalLeads: leads.length,
-    newLeads: leads.filter(l => l.status === 'new').length,
-    qualifiedLeads: leads.filter(l => l.status === 'qualified').length,
-    lostLeads: leads.filter(l => l.status === 'lost').length,
-    pendingLeads: leads.filter(l => l.status === 'pending').length,
+    newLeads: leads.filter((l) => l.status === "new").length,
+    qualifiedLeads: leads.filter((l) => l.status === "qualified").length,
+    lostLeads: leads.filter((l) => l.status === "lost").length,
+    pendingLeads: leads.filter((l) => l.status === "pending").length,
     totalValue: leads.reduce((sum, lead) => sum + (lead.value || 0), 0),
-    conversionRate: Math.round((leads.filter(l => l.status === 'qualified').length / leads.length) * 100) || 0
+    conversionRate:
+      Math.round(
+        (leads.filter((l) => l.status === "qualified").length / leads.length) *
+          100
+      ) || 0,
   };
 
   // Team members for team lead dashboard
-  const teamMembers = mockUsers.filter(u => u.role === 'employee');
+  const teamMembers = mockUsers.filter((u) => u.role === "employee");
 
   if (!isAuthenticated || !currentUser) {
     return <LoginForm onLogin={handleLogin} />;
@@ -160,26 +183,30 @@ const App = () => {
           <div className="container mx-auto px-4 py-4 flex justify-between items-center">
             <div className="flex items-center space-x-3">
               <div className="gradient-hero w-11 h-11 rounded-xl flex items-center justify-center mx-auto shadow-glow">
-            {/* <Building2 className="w-8 h-8 text-white" /> */}
-            <img src="/logo4.png" alt="Logo" className="w-18 h-18" />
-          </div>
+                {/* <Building2 className="w-8 h-8 text-white" /> */}
+                <img src="/logo4.png" alt="Logo" className="w-18 h-18" />
+              </div>
               <div>
                 <h1 className="text-3xl font-bold text-foreground">
-  Engage
-  <span className="bg-gradient-to-r from-pink-500 to-purple-500 bg-clip-text text-transparent">
-    365
-  </span>
-</h1>
+                  Engage
+                  <span className="bg-gradient-to-r from-pink-500 to-purple-500 bg-clip-text text-transparent">
+                    365
+                  </span>
+                </h1>
 
-                <p className="text-xs text-muted-foreground">Premium CRM Platform</p>
+                <p className="text-xs text-muted-foreground">
+                  Premium CRM Platform
+                </p>
               </div>
             </div>
-            
+
             <div className="flex items-center space-x-4">
               <div className="text-right">
-                <p className="text-sm font-medium text-foreground">{currentUser.name}</p>
+                <p className="text-sm font-medium text-foreground">
+                  {currentUser.name}
+                </p>
                 <p className="text-xs text-muted-foreground capitalize">
-                  {currentUser.role.replace('_', ' ')}
+                  {currentUser.role.replace("_", " ")}
                 </p>
               </div>
               <button
@@ -194,7 +221,7 @@ const App = () => {
 
         {/* Main Content */}
         <main className="container mx-auto px-4 py-8">
-          {currentUser.role === 'admin' && (
+          {currentUser.role === "admin" && (
             <AdminDashboard
               leads={leads}
               analytics={analytics}
@@ -209,7 +236,7 @@ const App = () => {
             />
           )}
 
-          {currentUser.role === 'team_lead' && (
+          {currentUser.role === "team_lead" && (
             <TeamLeadDashboard
               leads={leads}
               currentUser={currentUser}
@@ -221,7 +248,7 @@ const App = () => {
             />
           )}
 
-          {currentUser.role === 'employee' && (
+          {currentUser.role === "employee" && (
             <EmployeeDashboard
               leads={leads}
               currentUser={currentUser}
