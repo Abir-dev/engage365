@@ -135,33 +135,8 @@ const AppContent = () => {
   };
 
   const handleCreateLead = async (newLead: Partial<Lead>) => {
-    try {
-      const leadData = {
-        ...newLead,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        owner: user?.role === "ADMIN" ? undefined : user?.name,
-      };
-
-      const createdLead = await createLead(leadData);
-      setLeads((prev) => [createdLead, ...prev]);
-
-      toast({
-        title: "Lead Created",
-        description: `${createdLead.name} has been ${
-          createdLead.status === "pending"
-            ? "submitted for approval"
-            : "added to your leads"
-        }`,
-      });
-    } catch (error) {
-      console.error('Error creating lead:', error);
-      toast({
-        title: "Error",
-        description: "Failed to create lead. Please try again.",
-        variant: "destructive",
-      });
-    }
+    // The modals now handle API calls directly, this is just for UI updates
+    setLeads((prev) => [newLead as Lead, ...prev]);
   };
 
   const handleApproveLead = async (leadId: string) => {
@@ -272,29 +247,14 @@ const AppContent = () => {
   };
 
   const handleUpdateLead = async (leadId: string, updatedData: Partial<Lead>) => {
-    try {
-      const updatedLead = await updateLead(leadId, updatedData);
-      setLeads((prev) =>
-        prev.map((lead) =>
-          lead.id === leadId
-            ? { ...updatedLead, updatedAt: new Date().toISOString() }
-            : lead
-        )
-      );
-
-      toast({
-        title: "Lead Updated",
-        description: `${updatedLead.name} has been updated successfully`,
-      });
-    } catch (error) {
-      console.error('Error updating lead:', error);
-      toast({
-        title: "Error",
-        description: "Failed to update lead. Please try again.",
-        variant: "destructive",
-      });
-      throw error; // Re-throw to let the modal handle the error state
-    }
+    // The modals now handle API calls directly, this is just for UI updates
+    setLeads((prev) =>
+      prev.map((lead) =>
+        lead.id === leadId
+          ? { ...lead, ...updatedData, updatedAt: new Date().toISOString() }
+          : lead
+      )
+    );
   };
 
   // Use fetched analytics or calculate from leads

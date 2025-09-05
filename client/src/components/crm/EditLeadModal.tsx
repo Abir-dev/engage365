@@ -21,6 +21,9 @@ import {
   Target,
   Tag
 } from "lucide-react";
+import { useUser } from "@/contexts/UserContext";
+import { updateLead } from "@/services/leadsService";
+import { toast } from "@/hooks/use-toast";
 
 interface EditLeadModalProps {
   lead: Lead | null;
@@ -39,6 +42,7 @@ const EditLeadModal = ({
   userRole = 'employee',
   isSubmitting = false 
 }: EditLeadModalProps) => {
+  const { user } = useUser();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -127,10 +131,25 @@ const EditLeadModal = ({
         updatedAt: new Date().toISOString()
       };
       
+      // Call the API to update the lead
+      const updatedLead = await updateLead(lead.id, updatedData);
+      
+      // Call the parent handler
       await onUpdateLead(lead.id, updatedData);
+      
+      toast({
+        title: "Lead Updated",
+        description: `${updatedLead.name} has been updated successfully`,
+      });
+      
       onClose();
     } catch (error) {
       console.error("Error updating lead:", error);
+      toast({
+        title: "Error",
+        description: "Failed to update lead. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setIsValidating(false);
     }

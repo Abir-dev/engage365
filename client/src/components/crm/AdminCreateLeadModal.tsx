@@ -20,6 +20,9 @@ import {
   Users,
   Save
 } from "lucide-react";
+import { useUser } from "@/contexts/UserContext";
+import { createLead } from "@/services/leadsService";
+import { toast } from "@/hooks/use-toast";
 
 // Prisma-based Lead interface matching the actual schema
 export interface PrismaLead {
@@ -55,7 +58,6 @@ interface AdminCreateLeadModalProps {
   onClose: () => void;
   onCreateLead: (leadData: PrismaLead) => Promise<void>;
   teamMembers?: TeamMember[];
-  currentUserId?: string; // For setting createdById
   isSubmitting?: boolean;
 }
 
@@ -64,9 +66,9 @@ const AdminCreateLeadModal = ({
   onClose, 
   onCreateLead,
   teamMembers = [],
-  currentUserId = "",
   isSubmitting = false 
 }: AdminCreateLeadModalProps) => {
+  const { user } = useUser();
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -135,12 +137,21 @@ const AdminCreateLeadModal = ({
         company: formData.company.trim(),
         source: formData.source,
         status: formData.status,
-        createdById: currentUserId,
+        createdById: user?.id, // Use user context
         isApproved: formData.isApproved,
         accessibleByIds: formData.accessibleByIds
       };
       
+      // Call the API to create the lead
+      const createdLead = await createLead(leadData);
+      
+      // Call the parent handler
       await onCreateLead(leadData);
+      
+      toast({
+        title: "Lead Created",
+        description: `${createdLead.name} has been created successfully`,
+      });
       
       // Reset form
       setFormData({
@@ -158,6 +169,11 @@ const AdminCreateLeadModal = ({
       onClose();
     } catch (error) {
       console.error("Error creating lead:", error);
+      toast({
+        title: "Error",
+        description: "Failed to create lead. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setIsValidating(false);
     }

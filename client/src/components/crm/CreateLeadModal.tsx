@@ -8,6 +8,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Lead } from "./LeadCard";
 import { Plus, Building2, User, Mail, Phone, DollarSign, AlertCircle } from "lucide-react";
+import { useUser } from "@/contexts/UserContext";
+import { createLead } from "@/services/leadsService";
+import { toast } from "@/hooks/use-toast";
 
 interface CreateLeadModalProps {
   onCreateLead: (lead: Partial<Lead>) => void;
@@ -24,6 +27,7 @@ const CreateLeadModal = ({
   onOpenChange,
   trigger 
 }: CreateLeadModalProps) => {
+  const { user } = useUser();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -40,26 +44,41 @@ const CreateLeadModal = ({
     e.preventDefault();
     setIsSubmitting(true);
 
-    // Create lead object
-    const newLead: Partial<Lead> = {
-      name: formData.name,
-      email: formData.email,
-      phone: formData.phone,
-      company: formData.company,
-      source: formData.source,
-      value: formData.value ? parseInt(formData.value) : undefined,
-      priority: formData.priority,
-      notes: formData.notes,
-      status: userRole === 'admin' ? 'new' : 'pending',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
+    try {
+      // Create lead object with user context
+      const newLead: Partial<Lead> = {
+        name: formData.name,
+        email: formData.email,
+        phone: formData.phone,
+        company: formData.company,
+        source: formData.source,
+        value: formData.value ? parseInt(formData.value) : undefined,
+        priority: formData.priority,
+        notes: formData.notes,
+        status: userRole === 'admin' ? 'new' : 'pending',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        owner: user?.name
+      };
 
-    // Simulate API call
-    setTimeout(() => {
-      onCreateLead(newLead);
-      setIsSubmitting(false);
-      
+      // Call the API to create the lead
+      const createdLead = await createLead({
+        ...newLead,
+        createdById: user?.id // Add the user ID for backend tracking
+      });
+
+      // Call the parent handler with the created lead
+      onCreateLead(createdLead);
+
+      toast({
+        title: "Lead Created",
+        description: `${createdLead.name} has been ${
+          createdLead.status === "pending"
+            ? "submitted for approval"
+            : "added to your leads"
+        }`,
+      });
+
       // Reset form
       setFormData({
         name: "",
@@ -73,7 +92,16 @@ const CreateLeadModal = ({
       });
       
       onOpenChange?.(false);
-    }, 1000);
+    } catch (error) {
+      console.error('Error creating lead:', error);
+      toast({
+        title: "Error",
+        description: "Failed to create lead. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleChange = (field: string, value: string) => {
