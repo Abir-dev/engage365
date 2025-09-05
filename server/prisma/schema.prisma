@@ -16,23 +16,27 @@ model User {
   password      String
   role          UserRole
   Notes         Notes[]
+  // Leads created by this user (immutable)
   Leads         Leads[]      @relation("LeadCreatedBy")
   LeadsAccessed Leads?       @relation("LeadsAccessibleBy", fields: [leadsId], references: [id])
   leadsId       String?      @db.Uuid
   SubmittedBy   CallReview[] @relation("SubbittedBy")
   ReviewedBy    CallReview[] @relation("ReviewedBy")
+   // Leads currently owned by this user (transferable)
+  ownedLeads    Leads[]      @relation("LeadOwner")
 }
+
 model UserInvitation {
-  id            String    @id @default(uuid()) @db.Uuid
-  email         String    @unique
+  id            String   @id @default(uuid()) @db.Uuid
+  email         String   @unique
   role          UserRole
-  name          String    // This stores the username for the invited user
-  token         String    @unique
+  name          String // This stores the username for the invited user
+  token         String   @unique
   encryptedData String
   expiresAt     DateTime
-  used          Boolean   @default(false)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  used          Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   @@map("user_invitations")
 }
@@ -47,11 +51,15 @@ model Leads {
   source       String
   status       LeadStatus
   Notes        Notes[]
+    // Original creator (immutable)
   createdById  String       @db.Uuid
   createdBy    User         @relation("LeadCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
   isApproved   Boolean      @default(false)
   accessibleBy User[]       @relation("LeadsAccessibleBy")
   CallReview   CallReview[]
+  // Current owner (transferable)
+  owner        User?        @relation("LeadOwner", fields: [ownerId], references: [id])
+  ownerId      String?      @db.Uuid
 }
 
 model Notes {
