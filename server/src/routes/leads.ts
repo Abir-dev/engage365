@@ -16,7 +16,11 @@ router.get('/', async (req, res) => {
 
     const leads = await prisma.leads.findMany({
       where: {
-        createdById: userId
+        accessibleBy: {
+          some: {
+            id: userId
+          }
+        }
       },
       include: {
         createdBy: {
@@ -139,7 +143,11 @@ router.get('/:id', async (req, res) => {
     const lead = await prisma.leads.findFirst({
       where: {
         id,
-        createdById: userId
+        accessibleBy: {
+          some: {
+            id: userId
+          }
+        }
       },
       include: {
         createdBy: {
@@ -205,6 +213,30 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'All required fields must be provided' });
     }
 
+    // Get the creator's role
+    const creator = await prisma.user.findUnique({
+      where: { id: createdById },
+      select: { role: true }
+    });
+
+    if (!creator) {
+      return res.status(404).json({ error: 'Creator user not found' });
+    }
+
+    // Prepare accessibleBy array - always include the creator
+    const accessibleByUserIds = [createdById];
+
+    // If creator is not admin, add all admin users to accessibleBy
+    if (creator.role !== 'ADMIN') {
+      const adminUsers = await prisma.user.findMany({
+        where: { role: 'ADMIN' },
+        select: { id: true }
+      });
+      
+      const adminUserIds = adminUsers.map(admin => admin.id);
+      accessibleByUserIds.push(...adminUserIds);
+    }
+
     const lead = await prisma.leads.create({
       data: {
         firstName,
@@ -215,10 +247,21 @@ router.post('/', async (req, res) => {
         source,
         status,
         createdById,
-        isApproved: false
+        isApproved: creator.role === 'ADMIN',
+        accessibleBy: {
+          connect: accessibleByUserIds.map(id => ({ id }))
+        }
       },
       include: {
         createdBy: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },
+        accessibleBy: {
           select: {
             id: true,
             username: true,
@@ -247,11 +290,15 @@ router.put('/:id', async (req, res) => {
       return res.status(400).json({ error: 'UserId is required' });
     }
 
-    // Check if lead exists and belongs to user
+    // Check if lead exists and is accessible by user
     const existingLead = await prisma.leads.findFirst({
       where: {
         id,
-        createdById: userId
+        accessibleBy: {
+          some: {
+            id: userId
+          }
+        }
       }
     });
 
@@ -300,11 +347,15 @@ router.delete('/:id', async (req, res) => {
       return res.status(400).json({ error: 'UserId is required' });
     }
 
-    // Check if lead exists and belongs to user
+    // Check if lead exists and is accessible by user
     const existingLead = await prisma.leads.findFirst({
       where: {
         id,
-        createdById: userId
+        accessibleBy: {
+          some: {
+            id: userId
+          }
+        }
       }
     });
 
