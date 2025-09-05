@@ -11,7 +11,7 @@ interface CreateEmployeeModalProps {
   onCreateEmployee?: (employeeData: any) => void;
   trigger?: React.ReactNode;
 }
-const API_BASE_URL = import.meta.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const CreateEmployeeModal = ({ onCreateEmployee, trigger }: CreateEmployeeModalProps) => {
   const [open, setOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
