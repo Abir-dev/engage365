@@ -172,7 +172,18 @@ console.log(user, isAuthenticated)
   }
 
   // Convert user role from context to match the expected format
-  const userRole = user.role?.toLowerCase() as "admin" | "team_lead" | "employee";
+  const roleMapping: Record<string, "admin" | "team_lead" | "employee"> = {
+    'ADMIN': 'admin',
+    'TEAM_LEAD': 'team_lead',
+    'SUB_ADMIN': 'admin', // Treat sub_admin as admin for now
+    'EMPLOYEE': 'employee'
+  };
+  
+  const userRole = roleMapping[user.role] || 'employee';
+  
+  // Debug logging to see what roles are being received
+  console.log("User role from context:", user.role);
+  console.log("Converted userRole:", userRole);
 
   return (
     <TooltipProvider>
@@ -235,15 +246,21 @@ console.log(user, isAuthenticated)
           )}
 
           {userRole === "team_lead" && (
-            <TeamLeadDashboard
-              leads={leads}
-              currentUser={user}
-              teamMembers={teamMembers}
-              onAssignLeads={handleAssignLeads}
-              onViewLead={handleViewLead}
-              onEditLead={handleEditLead}
-              onSubmitCallReview={handleCallReview}
-            />
+            <>
+              <div className="mb-4 p-4 bg-yellow-100 border border-yellow-300 rounded">
+                <p className="text-sm text-yellow-800">Debug: Team Lead Dashboard Loading</p>
+                <p className="text-xs text-yellow-600">User: {user.name}, Role: {user.role}, Mapped: {userRole}</p>
+              </div>
+              <TeamLeadDashboard
+                leads={leads}
+                currentUser={user}
+                teamMembers={teamMembers}
+                onAssignLeads={handleAssignLeads}
+                onViewLead={handleViewLead}
+                onEditLead={handleEditLead}
+                onSubmitCallReview={handleCallReview}
+              />
+            </>
           )}
 
           {userRole === "employee" && (
@@ -255,6 +272,15 @@ console.log(user, isAuthenticated)
               onEditLead={handleEditLead}
               onSubmitCallReview={handleCallReview}
             />
+          )}
+
+          {/* Debug section for unrecognized roles */}
+          {userRole !== "admin" && userRole !== "team_lead" && userRole !== "employee" && (
+            <div className="mb-4 p-4 bg-red-100 border border-red-300 rounded">
+              <p className="text-sm text-red-800">Debug: Unrecognized Role</p>
+              <p className="text-xs text-red-600">Original Role: {user.role}, Mapped Role: {userRole}</p>
+              <p className="text-xs text-red-600">Available mappings: {Object.keys(roleMapping).join(', ')}</p>
+            </div>
           )}
         </main>
 
