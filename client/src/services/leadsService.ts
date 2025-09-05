@@ -1,15 +1,17 @@
+import { LeadStatus, PrismaLeadStatus } from "@/components/crm/StatusBadge";
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 export interface Lead {
   id: string;
   name: string;
   email: string;
-  phone?: string;
+  phone: string;
   company: string;
-  status: 'new' | 'contacted' | 'qualified' | 'lost' | 'pending';
+  status: LeadStatus | PrismaLeadStatus;
   createdAt: string;
   updatedAt: string;
-  source?: string;
+  source: string;
   value?: number;
   priority?: 'low' | 'medium' | 'high';
   notes?: string;
@@ -20,8 +22,8 @@ export interface AnalyticsData {
   totalLeads: number;
   newLeads: number;
   qualifiedLeads: number;
-  lostLeads: number;
   contactedLeads: number;
+  lostLeads: number;
   pendingLeads: number;
   totalValue: number;
   conversionRate: number;
@@ -31,7 +33,7 @@ export interface TeamMember {
   id: string;
   name: string;
   email: string;
-  role: string;
+  role: 'employee' | 'team_lead';
   department: string;
   avatar?: string;
 }

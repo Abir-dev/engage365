@@ -152,6 +152,7 @@ export const mockAnalytics = {
   totalLeads: mockLeads.length,
   newLeads: mockLeads.filter(l => l.status === 'new').length,
   qualifiedLeads: mockLeads.filter(l => l.status === 'qualified').length,
+  contactedLeads: mockLeads.filter(l => l.status === 'contacted').length,
   lostLeads: mockLeads.filter(l => l.status === 'lost').length,
   pendingLeads: mockLeads.filter(l => l.status === 'pending').length,
   totalValue: mockLeads.reduce((sum, lead) => sum + (lead.value || 0), 0),
