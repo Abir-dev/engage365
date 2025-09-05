@@ -65,6 +65,66 @@ router.get('/', async (req, res) => {
     res.status(500).json({ error: "Failed to get leads" });
   }
 });
+//GET /api/leads/all - Get all leads (admin only)
+router.get('/all', async (req, res) => {
+  try {
+    // const { userId } = req.query;
+    
+    // if (!userId || typeof userId !== 'string') {
+    //   return res.status(400).json({ error: 'UserId is required' });
+    // }
+
+    const leads = await prisma.leads.findMany({
+      where: {
+        //  createdById: userId
+      },
+      include: {
+        createdBy: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },
+        Notes: {
+          // include: {
+          //   createdBy: {
+          //     select: {
+          //       id: true,
+          //       username: true
+          //     }
+          //   }
+          // }
+        },
+        CallReview: {
+          // include: {
+          //   sumbittedBy: {
+          //     select: {
+          //       id: true,
+          //       username: true
+          //     }
+          //   },
+          //   reviewedBy: {
+          //     select: {
+          //       id: true,
+          //       username: true
+          //     }
+          //   }
+          // }
+        }
+      },
+      orderBy: {
+        id: 'desc'
+      }
+    });
+
+    res.json(leads);
+  } catch (error) {
+    logger.error("Error in getLeads controller:", error);
+    res.status(500).json({ error: "Failed to get leads" });
+  }
+});
 
 // GET /api/leads/:id - Get single lead
 router.get('/:id', async (req, res) => {
