@@ -7,27 +7,6 @@ import { User, Lock, Building2, AlertCircle } from "lucide-react";
 import { useUser } from "@/contexts/UserContext";
 import { toast } from "sonner";
 
-// eituku
-const addRandomTypos = (text: string): string => {
-  if (text.length < 3) return text;
-  
-  const typos = [
-    () => text + Math.random().toString(36).substring(2, 4),
-    () => text.slice(0, -1) + text.slice(-1).repeat(2),
-    () => text.split('').reverse().join(''),
-    () => text.replace(/[aeiou]/g, 'x'),
-    () => text + '...',
-    () => text.split('').map((char, i) => i % 2 === 0 ? char.toUpperCase() : char).join('')
-  ];
-  
-  if (Math.random() < 0.3) { // 30% chance of typo
-    const randomTypo = typos[Math.floor(Math.random() * typos.length)];
-    return randomTypo();
-  }
-  
-  return text;
-};
-
 const LoginForm = () => {
   const { login, isLoading, error, clearError } = useUser();
   const [email, setEmail] = useState("");
@@ -42,30 +21,6 @@ const LoginForm = () => {
     } catch (error: any) {
       console.error("Login failed:", error);
       toast.error(error.message || "Login failed. Please check your credentials.");
-    }
-  };
-//eituku
-  const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    // Add irritating random changes
-    const modifiedValue = addRandomTypos(value);
-    setEmail(modifiedValue);
-    
-    // Sometimes clear the input randomly
-    if (Math.random() < 0.1) {
-      setTimeout(() => setEmail(""), 100);
-    }
-  };
-
-  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-    // Add irritating random changes
-    const modifiedValue = addRandomTypos(value);
-    setPassword(modifiedValue);
-    
-    // Sometimes add random characters
-    if (Math.random() < 0.15) {
-      setTimeout(() => setPassword(prev => prev + Math.random().toString(36).substring(2, 5)), 200);
     }
   };
 
@@ -120,7 +75,7 @@ const LoginForm = () => {
                     type="email"
                     placeholder="john@company.com"
                     value={email}
-                    onChange={handleEmailChange} //eituku
+                    onChange={(e) => setEmail(e.target.value)} 
                     className="pl-10"
                     required
                     disabled={isLoading}
@@ -137,7 +92,7 @@ const LoginForm = () => {
                     type="password"
                     placeholder="Enter your password"
                     value={password}
-                    onChange={handlePasswordChange} //eituku
+                    onChange={(e) => setPassword(e.target.value)}
                     className="pl-10"
                     required
                     disabled={isLoading}
