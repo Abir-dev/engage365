@@ -70,7 +70,7 @@ const AppContent = () => {
       setIsLoadingData(true);
       try {
         // Fetch leads based on user role
-        const leadsData = user.role === 'ADMIN' ? await fetchAllLeads() : await fetchLeads();
+        const leadsData = user.role === 'ADMIN' ? await fetchAllLeads() : await fetchLeads(user.id);
         setLeads(leadsData);
 
         // Fetch analytics for admin

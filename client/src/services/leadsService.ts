@@ -62,9 +62,9 @@ export const fetchAllLeads = async (): Promise<Lead[]> => {
 };
 
 // Fetch leads for team lead and employee dashboards
-export const fetchLeads = async (): Promise<Lead[]> => {
+export const fetchLeads = async (userId: string): Promise<Lead[]> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/leads`, {
+    const response = await fetch(`${API_BASE_URL}/leads?userId=${encodeURIComponent(userId)}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
