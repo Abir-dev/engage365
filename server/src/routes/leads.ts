@@ -79,9 +79,9 @@ router.get('/all', async (req, res) => {
     // }
 
     const leads = await prisma.leads.findMany({
-      where: {
-        //  createdById: userId
-      },
+      // where: {
+      //   //  createdById: userId
+      // },
       include: {
         createdBy: {
           select: {
@@ -91,32 +91,32 @@ router.get('/all', async (req, res) => {
             role: true
           }
         },
-        Notes: {
-          // include: {
-          //   createdBy: {
-          //     select: {
-          //       id: true,
-          //       username: true
-          //     }
-          //   }
-          // }
-        },
-        CallReview: {
-          // include: {
-          //   sumbittedBy: {
-          //     select: {
-          //       id: true,
-          //       username: true
-          //     }
-          //   },
-          //   reviewedBy: {
-          //     select: {
-          //       id: true,
-          //       username: true
-          //     }
-          //   }
-          // }
-        }
+        // Notes: {
+        //   // include: {
+        //   //   createdBy: {
+        //   //     select: {
+        //   //       id: true,
+        //   //       username: true
+        //   //     }
+        //   //   }
+        //   // }
+        // },
+        // CallReview: {
+        //   // include: {
+        //   //   sumbittedBy: {
+        //   //     select: {
+        //   //       id: true,
+        //   //       username: true
+        //   //     }
+        //   //   },
+        //   //   reviewedBy: {
+        //   //     select: {
+        //   //       id: true,
+        //   //       username: true
+        //   //     }
+        //   //   }
+        //   // }
+        // }
       },
       orderBy: {
         id: 'desc'
