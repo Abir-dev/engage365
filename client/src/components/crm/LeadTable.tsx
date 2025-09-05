@@ -40,9 +40,9 @@ const LeadTable = ({
 
   const filteredLeads = leads.filter(lead => {
     const matchesSearch = 
-      lead.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      lead.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      lead.company.toLowerCase().includes(searchTerm.toLowerCase());
+      (lead.name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+      (lead.email?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+      (lead.company?.toLowerCase() || '').includes(searchTerm.toLowerCase());
     
     const matchesStatus = statusFilter === "all" || lead.status === statusFilter;
     
