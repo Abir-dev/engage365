@@ -7,17 +7,23 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Lead } from "./LeadCard";
+
+// Extended Lead interface to include firstName and lastName for backend compatibility
+interface ExtendedLead extends Lead {
+  firstName?: string;
+  lastName?: string;
+}
 import callReviewService, { CallType, CustomerResponse } from "../../services/callReviewService";
 import { Phone, Clock, MessageSquare, Save, Star, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useUser } from "@/contexts/UserContext";
 
 interface CallReviewFormProps {
-  selectedLead: Lead | null;
+  selectedLead: ExtendedLead | null;
   onSubmitReview?: (leadId: string, reviewData: unknown) => void;
-  currentUserId?: string; // For API authentication
 }
 
-const CallReviewForm = ({ selectedLead, onSubmitReview, currentUserId }: CallReviewFormProps) => {
+const CallReviewForm = ({ selectedLead, onSubmitReview }: CallReviewFormProps) => {
   // Form state matching Prisma schema exactly
   const [callDate, setCallDate] = useState<string>(new Date().toISOString().slice(0, 16));
   const [callDuration, setCallDuration] = useState<number>(5);
@@ -31,6 +37,7 @@ const CallReviewForm = ({ selectedLead, onSubmitReview, currentUserId }: CallRev
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const { toast } = useToast();
+  const { user } = useUser();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +51,7 @@ const CallReviewForm = ({ selectedLead, onSubmitReview, currentUserId }: CallRev
       return;
     }
 
-    if (!currentUserId) {
+    if (!user?.id) {
       toast({
         title: "Authentication Error",
         description: "User authentication is required to submit call reviews.",
@@ -95,7 +102,7 @@ const CallReviewForm = ({ selectedLead, onSubmitReview, currentUserId }: CallRev
       };
 
       // Make API call
-      const response = await callReviewService.createCallReview(apiData, currentUserId);
+      const response = await callReviewService.createCallReview(apiData, user.id);
 
       // Call parent callback if provided
       onSubmitReview?.(selectedLead.id, response);
@@ -113,7 +120,7 @@ const CallReviewForm = ({ selectedLead, onSubmitReview, currentUserId }: CallRev
 
       toast({
         title: "Call Review Submitted",
-        description: `Call review for ${selectedLead.name} has been recorded successfully.`,
+        description: `Call review for ${selectedLead.name || `${selectedLead.firstName} ${selectedLead.lastName}`} has been recorded successfully.`,
       });
 
     } catch (error) {
@@ -139,7 +146,7 @@ const CallReviewForm = ({ selectedLead, onSubmitReview, currentUserId }: CallRev
         </CardTitle>
         {selectedLead && (
           <p className="text-muted-foreground text-sm">
-            Reviewing call with {selectedLead.name} from {selectedLead.company}
+            Reviewing call with {selectedLead.name || `${selectedLead.firstName} ${selectedLead.lastName}`} from {selectedLead.company}
           </p>
         )}
       </CardHeader>

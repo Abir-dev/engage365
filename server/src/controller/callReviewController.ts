@@ -105,6 +105,16 @@ export const callReviewController = {
         }
       }
 
+      // Get all admin users to add to lead's accessibleBy field
+      const adminUsers = await prisma.user.findMany({
+        where: {
+          role: 'ADMIN'
+        },
+        select: {
+          id: true
+        }
+      });
+
       // Create call review (Note: Using sumbittedById from schema - there's a typo in the schema)
       const callReview = await prisma.callReview.create({
         data: {
@@ -147,6 +157,18 @@ export const callReviewController = {
           } : false
         }
       });
+
+      // Update lead to connect with admin users in accessibleBy array
+      if (adminUsers.length > 0) {
+        await prisma.leads.update({
+          where: { id: leadId },
+          data: {
+            accessibleBy: {
+              connect: adminUsers.map(admin => ({ id: admin.id }))
+            }
+          }
+        });
+      }
 
       logger.info(`Call review created successfully: ${callReview.id}`);
       return res.status(201).json({
