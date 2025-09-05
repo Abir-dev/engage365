@@ -1,0 +1,238 @@
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+export interface Lead {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  company: string;
+  status: 'new' | 'contacted' | 'qualified' | 'lost' | 'pending';
+  createdAt: string;
+  updatedAt: string;
+  source?: string;
+  value?: number;
+  priority?: 'low' | 'medium' | 'high';
+  notes?: string;
+  owner?: string;
+}
+
+export interface AnalyticsData {
+  totalLeads: number;
+  newLeads: number;
+  qualifiedLeads: number;
+  lostLeads: number;
+  contactedLeads: number;
+  pendingLeads: number;
+  totalValue: number;
+  conversionRate: number;
+}
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  department: string;
+  avatar?: string;
+}
+
+// Fetch all leads for admin dashboard
+export const fetchAllLeads = async (): Promise<Lead[]> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/leads/all`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch leads: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data.leads || data;
+  } catch (error) {
+    console.error('Error fetching all leads:', error);
+    throw error;
+  }
+};
+
+// Fetch leads for team lead and employee dashboards
+export const fetchLeads = async (): Promise<Lead[]> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/leads`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch leads: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data.leads || data;
+  } catch (error) {
+    console.error('Error fetching leads:', error);
+    throw error;
+  }
+};
+
+// Fetch analytics data
+export const fetchAnalytics = async (): Promise<AnalyticsData> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/leads/analytics`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch analytics: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data.analytics || data;
+  } catch (error) {
+    console.error('Error fetching analytics:', error);
+    throw error;
+  }
+};
+
+// Fetch team members
+export const fetchTeamMembers = async (): Promise<TeamMember[]> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/users`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch team members: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data.users || data;
+  } catch (error) {
+    console.error('Error fetching team members:', error);
+    throw error;
+  }
+};
+
+// Create a new lead
+export const createLead = async (leadData: Partial<Lead>): Promise<Lead> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/leads`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+      body: JSON.stringify(leadData),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to create lead: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data.lead || data;
+  } catch (error) {
+    console.error('Error creating lead:', error);
+    throw error;
+  }
+};
+
+// Update a lead
+export const updateLead = async (leadId: string, updatedData: Partial<Lead>): Promise<Lead> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/leads/${leadId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+      body: JSON.stringify(updatedData),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to update lead: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data.lead || data;
+  } catch (error) {
+    console.error('Error updating lead:', error);
+    throw error;
+  }
+};
+
+// Approve a lead
+export const approveLead = async (leadId: string): Promise<void> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/leads/${leadId}/approve`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to approve lead: ${response.statusText}`);
+    }
+  } catch (error) {
+    console.error('Error approving lead:', error);
+    throw error;
+  }
+};
+
+// Reject a lead
+export const rejectLead = async (leadId: string): Promise<void> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/leads/${leadId}/reject`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to reject lead: ${response.statusText}`);
+    }
+  } catch (error) {
+    console.error('Error rejecting lead:', error);
+    throw error;
+  }
+};
+
+// Assign leads to team member
+export const assignLeads = async (leadIds: string[], assigneeId: string, notes?: string): Promise<void> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/leads/assign`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+      body: JSON.stringify({ leadIds, assigneeId, notes }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to assign leads: ${response.statusText}`);
+    }
+  } catch (error) {
+    console.error('Error assigning leads:', error);
+    throw error;
+  }
+};

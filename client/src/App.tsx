@@ -11,6 +11,20 @@ import CreateLeadModal from "@/components/crm/CreateLeadModal";
 import { Lead } from "@/components/crm/LeadCard";
 import { mockLeads, mockUsers, mockAnalytics } from "@/data/mockData";
 import { UserProvider, useUser } from "./contexts/UserContext";
+import { 
+  fetchAllLeads, 
+  fetchLeads, 
+  fetchAnalytics, 
+  fetchTeamMembers, 
+  createLead, 
+  updateLead, 
+  approveLead, 
+  rejectLead, 
+  assignLeads,
+  Lead as ApiLead,
+  AnalyticsData,
+  TeamMember
+} from "@/services/leadsService";
 
 interface User {
   id: string;
@@ -23,9 +37,12 @@ interface User {
 
 const AppContent = () => {
   const { user, isAuthenticated, isLoading, logout } = useUser();
-  const [leads, setLeads] = useState<Lead[]>(mockLeads);
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [hasShownLoginSuccess, setHasShownLoginSuccess] = useState(false);
+  const [isLoadingData, setIsLoadingData] = useState(false);
 
   // Show login success message when user first logs in
   useEffect(() => {
@@ -45,6 +62,70 @@ const AppContent = () => {
     }
   }, [isAuthenticated]);
 
+  // Fetch data when user is authenticated
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!isAuthenticated || !user) return;
+
+      setIsLoadingData(true);
+      try {
+        // Fetch leads based on user role
+        const leadsData = user.role === 'ADMIN' ? await fetchAllLeads() : await fetchLeads();
+        setLeads(leadsData);
+
+        // Fetch analytics for admin
+        if (user.role === 'ADMIN') {
+          try {
+            const analyticsData = await fetchAnalytics();
+            setAnalytics(analyticsData);
+          } catch (error) {
+            console.warn('Failed to fetch analytics, using calculated data:', error);
+            // Calculate analytics from leads if API fails
+            const calculatedAnalytics = {
+              totalLeads: leadsData.length,
+              newLeads: leadsData.filter((l) => l.status === "new").length,
+              qualifiedLeads: leadsData.filter((l) => l.status === "qualified").length,
+              contactedLeads: leadsData.filter((l) => l.status === "contacted").length,
+              lostLeads: leadsData.filter((l) => l.status === "lost").length,
+              pendingLeads: leadsData.filter((l) => l.status === "pending").length,
+              totalValue: leadsData.reduce((sum, lead) => sum + (lead.value || 0), 0),
+              conversionRate: Math.round(
+                (leadsData.filter((l) => l.status === "qualified").length / leadsData.length) * 100
+              ) || 0,
+            };
+            setAnalytics(calculatedAnalytics);
+          }
+        }
+
+        // Fetch team members for team lead and admin
+        if (user.role === 'ADMIN' || user.role === 'TEAM_LEAD') {
+          try {
+            const teamMembersData = await fetchTeamMembers();
+            setTeamMembers(teamMembersData);
+          } catch (error) {
+            console.warn('Failed to fetch team members, using mock data:', error);
+            setTeamMembers(mockUsers.filter((u) => u.role === "employee"));
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching data:', error);
+        toast({
+          title: "Error",
+          description: "Failed to load data. Using offline mode.",
+          variant: "destructive",
+        });
+        // Fallback to mock data
+        setLeads(mockLeads);
+        setAnalytics(mockAnalytics);
+        setTeamMembers(mockUsers.filter((u) => u.role === "employee"));
+      } finally {
+        setIsLoadingData(false);
+      }
+    };
+
+    fetchData();
+  }, [isAuthenticated, user]);
+
   const handleLogout = () => {
     logout();
     toast({
@@ -54,63 +135,84 @@ const AppContent = () => {
   };
 
   const handleCreateLead = async (newLead: Partial<Lead>) => {
-    const lead: Lead = {
-      id: Math.random().toString(36).substr(2, 9),
-      name: newLead.name!,
-      email: newLead.email!,
-      phone: newLead.phone || "",
-      company: newLead.company!,
-      status: (newLead.status as any) || "pending",
-      createdAt: newLead.createdAt!,
-      updatedAt: newLead.updatedAt!,
-      source: newLead.source || "Website Form",
-      value: newLead.value,
-      priority: newLead.priority,
-      notes: newLead.notes,
-      owner: user?.role === "admin" ? undefined : user?.name,
-    };
+    try {
+      const leadData = {
+        ...newLead,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        owner: user?.role === "ADMIN" ? undefined : user?.name,
+      };
 
-    setLeads((prev) => [lead, ...prev]);
+      const createdLead = await createLead(leadData);
+      setLeads((prev) => [createdLead, ...prev]);
 
-    toast({
-      title: "Lead Created",
-      description: `${lead.name} has been ${
-        lead.status === "pending"
-          ? "submitted for approval"
-          : "added to your leads"
-      }`,
-    });
+      toast({
+        title: "Lead Created",
+        description: `${createdLead.name} has been ${
+          createdLead.status === "pending"
+            ? "submitted for approval"
+            : "added to your leads"
+        }`,
+      });
+    } catch (error) {
+      console.error('Error creating lead:', error);
+      toast({
+        title: "Error",
+        description: "Failed to create lead. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handleApproveLead = (leadId: string) => {
-    setLeads((prev) =>
-      prev.map((lead) =>
-        lead.id === leadId
-          ? {
-              ...lead,
-              status: "new" as any,
-              updatedAt: new Date().toISOString(),
-            }
-          : lead
-      )
-    );
+  const handleApproveLead = async (leadId: string) => {
+    try {
+      await approveLead(leadId);
+      setLeads((prev) =>
+        prev.map((lead) =>
+          lead.id === leadId
+            ? {
+                ...lead,
+                status: "new" as any,
+                updatedAt: new Date().toISOString(),
+              }
+            : lead
+        )
+      );
 
-    const lead = leads.find((l) => l.id === leadId);
-    toast({
-      title: "Lead Approved",
-      description: `${lead?.name} has been approved and is now active`,
-    });
+      const lead = leads.find((l) => l.id === leadId);
+      toast({
+        title: "Lead Approved",
+        description: `${lead?.name} has been approved and is now active`,
+      });
+    } catch (error) {
+      console.error('Error approving lead:', error);
+      toast({
+        title: "Error",
+        description: "Failed to approve lead. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
-  const handleRejectLead = (leadId: string) => {
-    setLeads((prev) => prev.filter((lead) => lead.id !== leadId));
+  const handleRejectLead = async (leadId: string) => {
+    try {
+      await rejectLead(leadId);
+      setLeads((prev) => prev.filter((lead) => lead.id !== leadId));
 
-    const lead = leads.find((l) => l.id === leadId);
-    toast({
-      title: "Lead Rejected",
-      description: `${lead?.name} has been rejected and removed`,
-      variant: "destructive",
-    });
+      const lead = leads.find((l) => l.id === leadId);
+      toast({
+        title: "Lead Rejected",
+        description: `${lead?.name} has been rejected and removed`,
+        variant: "destructive",
+      });
+    } catch (error) {
+      console.error('Error rejecting lead:', error);
+      toast({
+        title: "Error",
+        description: "Failed to reject lead. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleCreateEmployee = (employeeData: any) => {
@@ -124,24 +226,35 @@ const AppContent = () => {
   };
 
   const handleAssignLeads = async (leadIds: string[], assigneeId: string, notes?: string) => {
-    const assignee = mockUsers.find((u) => u.id === assigneeId);
+    try {
+      await assignLeads(leadIds, assigneeId, notes);
+      
+      const assignee = teamMembers.find((u) => u.id === assigneeId) || mockUsers.find((u) => u.id === assigneeId);
 
-    setLeads((prev) =>
-      prev.map((lead) =>
-        leadIds.includes(lead.id)
-          ? {
-              ...lead,
-              owner: assignee?.name,
-              updatedAt: new Date().toISOString(),
-            }
-          : lead
-      )
-    );
+      setLeads((prev) =>
+        prev.map((lead) =>
+          leadIds.includes(lead.id)
+            ? {
+                ...lead,
+                owner: assignee?.name,
+                updatedAt: new Date().toISOString(),
+              }
+            : lead
+        )
+      );
 
-    toast({
-      title: "Leads Assigned",
-      description: `${leadIds.length} lead(s) assigned to ${assignee?.name}`,
-    });
+      toast({
+        title: "Leads Assigned",
+        description: `${leadIds.length} lead(s) assigned to ${assignee?.name}`,
+      });
+    } catch (error) {
+      console.error('Error assigning leads:', error);
+      toast({
+        title: "Error",
+        description: "Failed to assign leads. Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handleViewLead = (lead: Lead) => {
@@ -158,8 +271,34 @@ const AppContent = () => {
     });
   };
 
-  // Calculate analytics based on current leads
-  const analytics = {
+  const handleUpdateLead = async (leadId: string, updatedData: Partial<Lead>) => {
+    try {
+      const updatedLead = await updateLead(leadId, updatedData);
+      setLeads((prev) =>
+        prev.map((lead) =>
+          lead.id === leadId
+            ? { ...updatedLead, updatedAt: new Date().toISOString() }
+            : lead
+        )
+      );
+
+      toast({
+        title: "Lead Updated",
+        description: `${updatedLead.name} has been updated successfully`,
+      });
+    } catch (error) {
+      console.error('Error updating lead:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update lead. Please try again.",
+        variant: "destructive",
+      });
+      throw error; // Re-throw to let the modal handle the error state
+    }
+  };
+
+  // Use fetched analytics or calculate from leads
+  const calculatedAnalytics = {
     totalLeads: leads.length,
     newLeads: leads.filter((l) => l.status === "new").length,
     qualifiedLeads: leads.filter((l) => l.status === "qualified").length,
@@ -174,13 +313,17 @@ const AppContent = () => {
       ) || 0,
   };
 
-  // Team members for team lead dashboard
-  const teamMembers = mockUsers.filter((u) => u.role === "employee");
+  const finalAnalytics = analytics || calculatedAnalytics;
 
-  if (isLoading) {
+  if (isLoading || isLoadingData) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary"></div>
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">
+            {isLoading ? "Authenticating..." : "Loading data..."}
+          </p>
+        </div>
       </div>
     );
   }
@@ -253,12 +396,13 @@ const AppContent = () => {
           {userRole === "admin" && (
             <AdminDashboard
               leads={leads}
-              analytics={analytics}
+              analytics={finalAnalytics}
               teamMembers={teamMembers}
               onApproveLead={handleApproveLead}
               onRejectLead={handleRejectLead}
               onViewLead={handleViewLead}
               onEditLead={handleEditLead}
+              onUpdateLead={handleUpdateLead}
               onCreateLead={handleCreateLead}
               onCreateEmployee={handleCreateEmployee}
               onAssignLeads={handleAssignLeads}
@@ -278,6 +422,7 @@ const AppContent = () => {
                 onAssignLeads={handleAssignLeads}
                 onViewLead={handleViewLead}
                 onEditLead={handleEditLead}
+                onUpdateLead={handleUpdateLead}
                 onSubmitCallReview={handleCallReview}
               />
             </>
@@ -290,6 +435,7 @@ const AppContent = () => {
               onRequestLead={() => setShowCreateModal(true)}
               onViewLead={handleViewLead}
               onEditLead={handleEditLead}
+              onUpdateLead={handleUpdateLead}
               onSubmitCallReview={handleCallReview}
             />
           )}

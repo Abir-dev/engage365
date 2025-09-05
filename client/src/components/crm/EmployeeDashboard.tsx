@@ -15,6 +15,7 @@ interface EmployeeDashboardProps {
   onRequestLead?: () => void;
   onViewLead?: (lead: Lead) => void;
   onEditLead?: (lead: Lead) => void;
+  onUpdateLead?: (leadId: string, updatedData: Partial<Lead>) => Promise<void>;
   onSubmitCallReview?: (leadId: string, reviewData: any) => void;
 }
 
@@ -24,6 +25,7 @@ const EmployeeDashboard = ({
   onRequestLead, 
   onViewLead, 
   onEditLead,
+  onUpdateLead,
   onSubmitCallReview 
 }: EmployeeDashboardProps) => {
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
@@ -37,6 +39,15 @@ const EmployeeDashboard = ({
   const recentLeads = myLeads
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
     .slice(0, 3);
+
+  const handleUpdateLead = async (leadId: string, updatedData: Partial<Lead>) => {
+    try {
+      await onUpdateLead?.(leadId, updatedData);
+    } catch (error) {
+      console.error('Error updating lead:', error);
+      throw error;
+    }
+  };
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
