@@ -25,7 +25,25 @@ const AppContent = () => {
   const { user, isAuthenticated, isLoading, logout } = useUser();
   const [leads, setLeads] = useState<Lead[]>(mockLeads);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [hasShownLoginSuccess, setHasShownLoginSuccess] = useState(false);
 
+  // Show login success message when user first logs in
+  useEffect(() => {
+    if (isAuthenticated && user && !hasShownLoginSuccess && !isLoading) {
+      toast({
+        title: "Login Successful",
+        description: `Welcome back, ${user.name}!`,
+      });
+      setHasShownLoginSuccess(true);
+    }
+  }, [isAuthenticated, user, hasShownLoginSuccess, isLoading]);
+
+  // Reset login success flag when user logs out
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setHasShownLoginSuccess(false);
+    }
+  }, [isAuthenticated]);
 
   const handleLogout = () => {
     logout();
@@ -166,7 +184,9 @@ const AppContent = () => {
       </div>
     );
   }
-console.log(user, isAuthenticated)
+
+  console.log(user, isAuthenticated);
+  
   if (!isAuthenticated || !user) {
     return <LoginForm />;
   }
