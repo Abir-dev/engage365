@@ -131,19 +131,32 @@ export const fetchTeamMembers = async (): Promise<TeamMember[]> => {
 };
 
 // Create a new lead
-export const createLead = async (leadData: Partial<Lead>): Promise<Lead> => {
+export const createLead = async (leadData: any): Promise<Lead> => {
   try {
+    // Ensure we only send the fields the server expects
+    const serverData = {
+      firstName: leadData.firstName,
+      lastName: leadData.lastName,
+      email: leadData.email,
+      phone: leadData.phone,
+      company: leadData.company,
+      source: leadData.source,
+      status: leadData.status,
+      createdById: leadData.createdById
+    };
+
     const response = await fetch(`${API_BASE_URL}/leads`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${localStorage.getItem('token')}`,
       },
-      body: JSON.stringify(leadData),
+      body: JSON.stringify(serverData),
     });
 
     if (!response.ok) {
-      throw new Error(`Failed to create lead: ${response.statusText}`);
+      const errorText = await response.text();
+      throw new Error(`Failed to create lead: ${response.statusText} - ${errorText}`);
     }
 
     const data = await response.json();

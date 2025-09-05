@@ -392,7 +392,7 @@ const AdminDashboard = ({
       />
 
       <AssignLeadModal
-        leads={selectedLeads.map(id => leads.find(lead => lead.id === id)).filter(Boolean) as Lead[]}
+        leads={selectedLeads.map(id => leads.find(lead => lead.id === id)).filter((lead): lead is Lead => Boolean(lead))}
         teamMembers={teamMembers}
         isOpen={showAssignModal}
         onClose={() => setShowAssignModal(false)}
