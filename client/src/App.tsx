@@ -70,7 +70,9 @@ const AppContent = () => {
       setIsLoadingData(true);
       try {
         // Fetch leads based on user role
+        console.log('Debug - Fetching leads for user:', { userId: user.id, role: user.role });
         const leadsData = user.role === 'ADMIN' ? await fetchAllLeads() : await fetchLeads(user.id);
+        console.log('Debug - Fetched leads data:', leadsData);
         setLeads(leadsData);
 
         // Fetch analytics for admin
@@ -83,14 +85,14 @@ const AppContent = () => {
             // Calculate analytics from leads if API fails
             const calculatedAnalytics = {
               totalLeads: leadsData.length,
-              newLeads: leadsData.filter((l) => l.status === "new").length,
-              qualifiedLeads: leadsData.filter((l) => l.status === "qualified").length,
-              contactedLeads: leadsData.filter((l) => l.status === "contacted").length,
-              lostLeads: leadsData.filter((l) => l.status === "lost").length,
-              pendingLeads: leadsData.filter((l) => l.status === "pending").length,
+              newLeads: leadsData.filter((l) => l.status === "new" || l.status === "NEW").length,
+              qualifiedLeads: leadsData.filter((l) => l.status === "qualified" || l.status === "IN_PIPELINE" || l.status === "ATTENDED").length,
+              contactedLeads: leadsData.filter((l) => l.status === "contacted" || l.status === "ALREADY_CONTACTED").length,
+              lostLeads: leadsData.filter((l) => l.status === "lost" || l.status === "NOT_ATTENDED" || l.status === "DO_NOT_PICKUP").length,
+              pendingLeads: leadsData.filter((l) => l.status === "pending" || l.status === "CALL_AGAIN" || l.status === "LATER").length,
               totalValue: leadsData.reduce((sum, lead) => sum + (lead.value || 0), 0),
               conversionRate: Math.round(
-                (leadsData.filter((l) => l.status === "qualified").length / leadsData.length) * 100
+                (leadsData.filter((l) => l.status === "qualified" || l.status === "IN_PIPELINE" || l.status === "ATTENDED").length / leadsData.length) * 100
               ) || 0,
             };
             setAnalytics(calculatedAnalytics);
@@ -260,15 +262,15 @@ const AppContent = () => {
   // Use fetched analytics or calculate from leads
   const calculatedAnalytics = {
     totalLeads: leads.length,
-    newLeads: leads.filter((l) => l.status === "new").length,
-    qualifiedLeads: leads.filter((l) => l.status === "qualified").length,
-    contactedLeads: leads.filter((l) => l.status === "contacted").length,
-    lostLeads: leads.filter((l) => l.status === "lost").length,
-    pendingLeads: leads.filter((l) => l.status === "pending").length,
+    newLeads: leads.filter((l) => l.status === "new" || l.status === "NEW").length,
+    qualifiedLeads: leads.filter((l) => l.status === "qualified" || l.status === "IN_PIPELINE" || l.status === "ATTENDED").length,
+    contactedLeads: leads.filter((l) => l.status === "contacted" || l.status === "ALREADY_CONTACTED").length,
+    lostLeads: leads.filter((l) => l.status === "lost" || l.status === "NOT_ATTENDED" || l.status === "DO_NOT_PICKUP").length,
+    pendingLeads: leads.filter((l) => l.status === "pending" || l.status === "CALL_AGAIN" || l.status === "LATER").length,
     totalValue: leads.reduce((sum, lead) => sum + (lead.value || 0), 0),
     conversionRate:
       Math.round(
-        (leads.filter((l) => l.status === "qualified").length / leads.length) *
+        (leads.filter((l) => l.status === "qualified" || l.status === "IN_PIPELINE" || l.status === "ATTENDED").length / leads.length) *
           100
       ) || 0,
   };

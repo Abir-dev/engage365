@@ -1,6 +1,6 @@
 import { LeadStatus, PrismaLeadStatus } from "@/components/crm/StatusBadge";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
 export interface Lead {
   id: string;
@@ -40,6 +40,23 @@ export interface TeamMember {
   avatar?: string;
 }
 
+// Transform lead data from API to frontend format
+const transformLead = (lead: any): Lead => {
+  return {
+    ...lead,
+    name: lead.name || `${lead.firstName || ''} ${lead.lastName || ''}`.trim(),
+    firstName: lead.firstName,
+    lastName: lead.lastName,
+    // Use owner if present, otherwise use createdBy as owner
+    owner: lead.owner || (lead.createdBy ? { 
+      id: lead.createdBy.id,
+      username: lead.createdBy.username,
+      email: lead.createdBy.email,
+      role: lead.createdBy.role
+    } : undefined)
+  };
+};
+
 // Fetch all leads for admin dashboard
 export const fetchAllLeads = async (): Promise<Lead[]> => {
   try {
@@ -56,7 +73,8 @@ export const fetchAllLeads = async (): Promise<Lead[]> => {
     }
 
     const data = await response.json();
-    return data.leads || data;
+    const rawLeads = data.leads || data;
+    return rawLeads.map(transformLead);
   } catch (error) {
     console.error('Error fetching all leads:', error);
     throw error;
@@ -66,20 +84,35 @@ export const fetchAllLeads = async (): Promise<Lead[]> => {
 // Fetch leads for team lead and employee dashboards
 export const fetchLeads = async (userId: string): Promise<Lead[]> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/leads?userId=${encodeURIComponent(userId)}`, {
+    // Get token from sessionStorage (primary) or localStorage (fallback)
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    console.log('Debug - Token for leads request:', token ? 'Present' : 'Missing');
+    
+    const url = `${API_BASE_URL}/leads?userId=${encodeURIComponent(userId)}`;
+    console.log('Debug - Fetching leads from:', url);
+    
+    const response = await fetch(url, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        'Authorization': `Bearer ${token}`,
       },
     });
 
+    console.log('Debug - Leads API response status:', response.status);
+
     if (!response.ok) {
-      throw new Error(`Failed to fetch leads: ${response.statusText}`);
+      const errorText = await response.text();
+      console.error('Debug - Leads API error response:', errorText);
+      throw new Error(`Failed to fetch leads: ${response.status} ${response.statusText} - ${errorText}`);
     }
 
     const data = await response.json();
-    return data.leads || data;
+    console.log('Debug - Raw leads API response:', data);
+    const rawLeads = data.leads || data;
+    const transformedLeads = rawLeads.map(transformLead);
+    console.log('Debug - Transformed leads:', transformedLeads);
+    return transformedLeads;
   } catch (error) {
     console.error('Error fetching leads:', error);
     throw error;

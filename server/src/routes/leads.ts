@@ -138,6 +138,58 @@ router.get('/all', async (req, res) => {
   }
 });
 
+// GET /api/leads/analytics - Get analytics data
+router.get('/analytics', async (req, res) => {
+  try {
+    const { userId } = req.query;
+    
+    if (!userId || typeof userId !== 'string') {
+      return res.status(400).json({ error: 'UserId is required' });
+    }
+
+    // Get all leads accessible by the user
+    const leads = await prisma.leads.findMany({
+      where: {
+        accessibleBy: {
+          some: {
+            id: userId
+          }
+        }
+      }
+    });
+
+    // Calculate analytics
+    const totalLeads = leads.length;
+    const newLeads = leads.filter(lead => lead.status === 'NEW').length;
+    const qualifiedLeads = leads.filter(lead => lead.status === 'IN_PIPELINE').length;
+    const contactedLeads = leads.filter(lead => lead.status === 'ATTENDED').length;
+    const lostLeads = leads.filter(lead => lead.status === 'NOT_ATTENDED').length;
+    const pendingLeads = leads.filter(lead => lead.status === 'CALL_AGAIN').length;
+    
+    // Calculate total value (no value field in schema, so set to 0)
+    const totalValue = 0;
+    
+    // Calculate conversion rate (qualified + contacted / total)
+    const conversionRate = totalLeads > 0 ? ((qualifiedLeads + contactedLeads) / totalLeads) * 100 : 0;
+
+    const analytics = {
+      totalLeads,
+      newLeads,
+      qualifiedLeads,
+      contactedLeads,
+      lostLeads,
+      pendingLeads,
+      totalValue,
+      conversionRate: Math.round(conversionRate * 100) / 100 // Round to 2 decimal places
+    };
+
+    res.json({ analytics });
+  } catch (error) {
+    logger.error("Error in getAnalytics controller:", error);
+    res.status(500).json({ error: "Failed to get analytics" });
+  }
+});
+
 // GET /api/leads/:id - Get single lead
 router.get('/:id', async (req, res) => {
   try {
@@ -425,57 +477,6 @@ router.patch('/:id/reject', async (req, res) => {
   }
 });
 
-// GET /api/leads/analytics - Get analytics data
-router.get('/analytics', async (req, res) => {
-  try {
-    const { userId } = req.query;
-    
-    if (!userId || typeof userId !== 'string') {
-      return res.status(400).json({ error: 'UserId is required' });
-    }
-
-    // Get all leads accessible by the user
-    const leads = await prisma.leads.findMany({
-      where: {
-        accessibleBy: {
-          some: {
-            id: userId
-          }
-        }
-      }
-    });
-
-    // Calculate analytics
-    const totalLeads = leads.length;
-    const newLeads = leads.filter(lead => lead.status === 'NEW').length;
-    const qualifiedLeads = leads.filter(lead => lead.status === 'IN_PIPELINE').length;
-    const contactedLeads = leads.filter(lead => lead.status === 'ATTENDED').length;
-    const lostLeads = leads.filter(lead => lead.status === 'NOT_ATTENDED').length;
-    const pendingLeads = leads.filter(lead => lead.status === 'CALL_AGAIN').length;
-    
-    // Calculate total value (no value field in schema, so set to 0)
-    const totalValue = 0;
-    
-    // Calculate conversion rate (qualified + contacted / total)
-    const conversionRate = totalLeads > 0 ? ((qualifiedLeads + contactedLeads) / totalLeads) * 100 : 0;
-
-    const analytics = {
-      totalLeads,
-      newLeads,
-      qualifiedLeads,
-      contactedLeads,
-      lostLeads,
-      pendingLeads,
-      totalValue,
-      conversionRate: Math.round(conversionRate * 100) / 100 // Round to 2 decimal places
-    };
-
-    res.json({ analytics });
-  } catch (error) {
-    logger.error("Error in getAnalytics controller:", error);
-    res.status(500).json({ error: "Failed to get analytics" });
-  }
-});
 
 // POST /api/leads/assign - Assign leads to a user
 router.post('/assign', async (req, res) => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +37,16 @@ const LeadTable = ({
   const [statusFilter, setStatusFilter] = useState<LeadStatus | "all">("all");
   const [sortBy, setSortBy] = useState<keyof Lead>("updatedAt");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  // Update current time every minute for real-time display
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentTime(new Date());
+    }, 60000); // Update every minute
+
+    return () => clearInterval(interval);
+  }, []);
 
   const filteredLeads = leads.filter(lead => {
     const matchesSearch = 
@@ -86,6 +96,23 @@ const LeadTable = ({
       hour: '2-digit',
       minute: '2-digit'
     });
+  };
+
+  const getRelativeTime = (dateString: string) => {
+    const updatedDate = new Date(dateString);
+    const diffInMinutes = Math.floor((currentTime.getTime() - updatedDate.getTime()) / (1000 * 60));
+    
+    if (diffInMinutes < 1) {
+      return 'Just now';
+    } else if (diffInMinutes < 60) {
+      return `${diffInMinutes}m ago`;
+    } else if (diffInMinutes < 1440) { // Less than 24 hours
+      const hours = Math.floor(diffInMinutes / 60);
+      return `${hours}h ago`;
+    } else {
+      const days = Math.floor(diffInMinutes / 1440);
+      return `${days}d ago`;
+    }
   };
 
   const allSelected = filteredLeads.length > 0 && selectedLeads.length === filteredLeads.length;
@@ -148,7 +175,7 @@ const LeadTable = ({
               <TableHead>Company</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Owner</TableHead>
-              <TableHead>Value</TableHead>
+              <TableHead>Phone</TableHead>
               <TableHead>Last Updated</TableHead>
               <TableHead className="w-12"></TableHead>
             </TableRow>
@@ -185,16 +212,17 @@ const LeadTable = ({
                   {lead.owner?.username || 'Unassigned'}
                 </TableCell>
                 <TableCell>
-                  {lead.value ? (
-                    <span className="font-medium text-success">
-                      ${lead.value.toLocaleString()}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
+                  <span className="font-medium text-foreground">
+                    {lead.phone || '—'}
+                  </span>
                 </TableCell>
                 <TableCell className="text-muted-foreground text-sm">
-                  {formatDate(lead.updatedAt)}
+                  <div className="space-y-1">
+                    <div>{formatDate(lead.updatedAt)}</div>
+                    <div className="text-xs text-primary font-medium">
+                      {getRelativeTime(lead.updatedAt)}
+                    </div>
+                  </div>
                 </TableCell>
                 <TableCell>
                   <DropdownMenu>

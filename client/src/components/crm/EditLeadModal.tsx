@@ -8,10 +8,33 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Lead as LeadCardType } from "./LeadCard";
 import { Lead } from "@/services/leadsService";
-import { Edit, Building2, User, Mail, Phone, DollarSign, AlertCircle } from "lucide-react";
+import { Edit, Building2, User, Mail, Phone, AlertCircle } from "lucide-react";
+import { LeadStatus, PrismaLeadStatus } from "./StatusBadge";
 import { useUser } from "@/contexts/UserContext";
 import { updateLead } from "@/services/leadsService";
 import { toast } from "@/hooks/use-toast";
+
+// Mapping between frontend LeadStatus and PrismaLeadStatus
+const statusMapping: Record<LeadStatus, PrismaLeadStatus> = {
+  'new': 'NEW',
+  'contacted': 'ALREADY_CONTACTED',
+  'qualified': 'IN_PIPELINE',
+  'lost': 'NOT_ATTENDED',
+  'pending': 'CALL_AGAIN'
+};
+
+const reverseStatusMapping: Record<PrismaLeadStatus, LeadStatus> = {
+  'NEW': 'new',
+  'ALREADY_CONTACTED': 'contacted',
+  'IN_PIPELINE': 'qualified',
+  'NOT_ATTENDED': 'lost',
+  'CALL_AGAIN': 'pending',
+  'LATER': 'pending',
+  'ATTENDED': 'contacted',
+  'DO_NOT_PICKUP': 'lost',
+  'PROMISED_TO_PAY': 'qualified',
+  'CLOSED': 'qualified'
+};
 
 interface EditLeadModalProps {
   lead: LeadCardType | null;
@@ -32,13 +55,13 @@ const EditLeadModal = ({
 }: EditLeadModalProps) => {
   const { user } = useUser();
   const [formData, setFormData] = useState({
-    name: "",
+    firstName: "",
+    lastName: "",
     email: "",
     phone: "",
     company: "",
     source: "Website Form",
-    value: "",
-    priority: "medium" as 'low' | 'medium' | 'high',
+    status: "new" as LeadStatus,
     notes: "",
     owner: ""
   });
@@ -48,14 +71,19 @@ const EditLeadModal = ({
   // Populate form when lead changes
   useEffect(() => {
     if (lead) {
+      // Split name into firstName and lastName
+      const nameParts = (lead.name || "").split(" ");
+      const firstName = nameParts[0] || "";
+      const lastName = nameParts.slice(1).join(" ") || "";
+      
       setFormData({
-        name: lead.name || "",
+        firstName,
+        lastName,
         email: lead.email || "",
         phone: lead.phone || "",
         company: lead.company || "",
         source: lead.source || "Website Form",
-        value: lead.value?.toString() || "",
-        priority: lead.priority || "medium",
+        status: reverseStatusMapping[lead.status as PrismaLeadStatus] || "new",
         notes: lead.notes || "",
         owner: typeof lead.owner === 'string' ? lead.owner : lead.owner?.username || ""
       });
@@ -67,27 +95,27 @@ const EditLeadModal = ({
     setIsSubmittingState(true);
 
     try {
-      const updatedData: Partial<Lead> = {
-        name: formData.name,
+      const updatedData = {
+        firstName: formData.firstName,
+        lastName: formData.lastName,
         email: formData.email,
         phone: formData.phone,
         company: formData.company,
         source: formData.source,
-        value: formData.value ? parseInt(formData.value) : undefined,
-        priority: formData.priority,
+        status: statusMapping[formData.status],
         notes: formData.notes,
         updatedAt: new Date().toISOString()
       };
 
       // Call the API to update the lead
-      const updatedLead = await updateLead(lead!.id, updatedData);
+      const updatedLead = await updateLead(lead!.id, updatedData, user?.id);
 
       // Call the parent handler
       await onUpdateLead(lead!.id, updatedData);
 
       toast({
         title: "Lead Updated",
-        description: `${updatedLead.name} has been updated successfully`,
+        description: `${formData.firstName} ${formData.lastName} has been updated successfully`,
       });
 
       onClose();
@@ -141,14 +169,29 @@ const EditLeadModal = ({
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="name">Full Name *</Label>
+                <Label htmlFor="firstName">First Name *</Label>
                 <div className="relative">
                   <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => handleChange('name', e.target.value)}
-                    placeholder="John Doe"
+                    id="firstName"
+                    value={formData.firstName}
+                    onChange={(e) => handleChange('firstName', e.target.value)}
+                    placeholder="John"
+                    className="pl-10"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="lastName">Last Name *</Label>
+                <div className="relative">
+                  <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="lastName"
+                    value={formData.lastName}
+                    onChange={(e) => handleChange('lastName', e.target.value)}
+                    placeholder="Doe"
                     className="pl-10"
                     required
                   />
@@ -224,33 +267,21 @@ const EditLeadModal = ({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="priority">Priority</Label>
-                <Select value={formData.priority} onValueChange={(value: 'low' | 'medium' | 'high') => handleChange('priority', value)}>
+                <Label htmlFor="status">Status</Label>
+                <Select value={formData.status} onValueChange={(value: LeadStatus) => handleChange('status', value)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="low">Low</SelectItem>
-                    <SelectItem value="medium">Medium</SelectItem>
-                    <SelectItem value="high">High</SelectItem>
+                    <SelectItem value="new">New</SelectItem>
+                    <SelectItem value="contacted">Contacted</SelectItem>
+                    <SelectItem value="qualified">Qualified</SelectItem>
+                    <SelectItem value="lost">Lost</SelectItem>
+                    <SelectItem value="pending">Pending Approval</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="value">Est. Value ($)</Label>
-                <div className="relative">
-                  <DollarSign className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="value"
-                    type="number"
-                    value={formData.value}
-                    onChange={(e) => handleChange('value', e.target.value)}
-                    placeholder="25000"
-                    className="pl-10"
-                  />
-                </div>
-              </div>
             </div>
 
             <div className="space-y-2">
