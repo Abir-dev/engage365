@@ -106,7 +106,7 @@ const LeadTable = ({
             />
           </div>
           
-          <Select value={statusFilter} onValueChange={(value: any) => setStatusFilter(value)}>
+          <Select value={statusFilter} onValueChange={(value: LeadStatus | "all") => setStatusFilter(value)}>
             <SelectTrigger className="w-[140px]">
               <Filter className="h-4 w-4 mr-2" />
               <SelectValue />
@@ -124,16 +124,10 @@ const LeadTable = ({
 
         {showBulkActions && selectedLeads.length > 0 && (
           <div className="flex items-center space-x-2">
-            <Badge variant="secondary" className="px-3">
-              {selectedLeads.length} selected
-            </Badge>
-            {(userRole === 'admin' || userRole === 'team_lead') && (
-              <Button size="sm" className="gradient-primary text-white">
-                <Users className="h-4 w-4 mr-2" />
-                Assign
-              </Button>
-            )}
-          </div>
+        <Badge variant="secondary" className="px-3">
+          {selectedLeads.length} selected
+        </Badge>
+      </div>
         )}
       </div>
 

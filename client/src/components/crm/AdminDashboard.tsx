@@ -328,14 +328,16 @@ const AdminDashboard = ({
                     Manage and assign leads to team members
                   </p>
                 </div>
-                <Button 
-                  onClick={() => setShowCreateLeadModal(true)}
-                  className="gradient-primary text-white"
-                  size="sm"
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  New Lead
-                </Button>
+                {!selectedLeads.length && (
+                  <Button 
+                    onClick={() => setShowCreateLeadModal(true)}
+                    className="gradient-primary text-white"
+                    size="sm"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    New Lead
+                  </Button>
+                )}
                 {selectedLeads.length > 0 && (
                   <div className="flex items-center space-x-2">
                     <Button size="sm" onClick={handleBulkAssign}>
