@@ -6,14 +6,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Lead } from "./LeadCard";
+import { Lead as LeadCardType } from "./LeadCard";
+import { Lead } from "@/services/leadsService";
 import { Edit, Building2, User, Mail, Phone, DollarSign, AlertCircle } from "lucide-react";
 import { useUser } from "@/contexts/UserContext";
 import { updateLead } from "@/services/leadsService";
 import { toast } from "@/hooks/use-toast";
 
 interface EditLeadModalProps {
-  lead: Lead | null;
+  lead: LeadCardType | null;
   isOpen: boolean;
   onClose: () => void;
   onUpdateLead: (leadId: string, updatedData: Partial<Lead>) => Promise<void>;
@@ -38,7 +39,8 @@ const EditLeadModal = ({
     source: "Website Form",
     value: "",
     priority: "medium" as 'low' | 'medium' | 'high',
-    notes: ""
+    notes: "",
+    owner: ""
   });
 
   const [isSubmittingState, setIsSubmittingState] = useState(false);
@@ -54,8 +56,7 @@ const EditLeadModal = ({
         source: lead.source || "Website Form",
         value: lead.value?.toString() || "",
         priority: lead.priority || "medium",
-        notes: lead.notes || ""
-
+        notes: lead.notes || "",
         owner: typeof lead.owner === 'string' ? lead.owner : lead.owner?.username || ""
       });
     }
