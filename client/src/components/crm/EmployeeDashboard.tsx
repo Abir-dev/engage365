@@ -31,13 +31,31 @@ const EmployeeDashboard = ({
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
   const [selectedLeadForReview, setSelectedLeadForReview] = useState<Lead | null>(null);
 
-  // Filter leads assigned to current user
+  // Debug: Log all data
+  console.log('Debug - All leads:', leads);
+  console.log('Debug - Current user:', currentUser);
+
+  // Filter leads assigned to current user  
+  // For now, show all leads since the backend already filters by accessibleBy
   const myLeads = leads.filter(lead => {
-    const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
-    return ownerName === currentUser?.name;
+    // The backend API already filters by accessibleBy relationship
+    // So all returned leads should be accessible to the current user
+    return true;
   });
-  const pendingLeads = myLeads.filter(lead => lead.status === 'pending');
-  const activeLeads = myLeads.filter(lead => lead.status !== 'pending' && lead.status !== 'lost');
+  
+  console.log('Debug - My leads:', myLeads);
+  
+  const pendingLeads = myLeads.filter(lead => lead.status === 'pending' || lead.status === 'NEW');
+  const activeLeads = myLeads.filter(lead => 
+    lead.status !== 'pending' && 
+    lead.status !== 'lost' && 
+    lead.status !== 'NOT_ATTENDED' && 
+    lead.status !== 'DO_NOT_PICKUP' && 
+    lead.status !== 'CLOSED'
+  );
+  
+  console.log('Debug - Active leads:', activeLeads);
+  console.log('Debug - Pending leads:', pendingLeads);
 
   const recentLeads = myLeads
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
@@ -65,7 +83,7 @@ const EmployeeDashboard = ({
     total: myLeads.length,
     active: activeLeads.length,
     pending: pendingLeads.length,
-    qualified: myLeads.filter(l => l.status === 'qualified').length,
+    qualified: myLeads.filter(l => l.status === 'qualified' || l.status === 'IN_PIPELINE' || l.status === 'ATTENDED').length,
     totalValue: myLeads.reduce((sum, lead) => sum + (lead.value || 0), 0)
   };
 

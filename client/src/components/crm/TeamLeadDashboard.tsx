@@ -47,6 +47,7 @@ const TeamLeadDashboard = ({
   // Filter leads for team (assigned to TL or team members)
   const teamLeads = leads.filter(lead => {
     const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
+    console.log('Checking team lead ownership:', { leadName: lead.name, ownerName, currentUserName: currentUser?.name, teamMembers, lead }); // Debug
     return ownerName === currentUser?.name || 
            teamMembers.some(member => member.name === ownerName);
   });
@@ -63,7 +64,7 @@ const TeamLeadDashboard = ({
   const teamStats = {
     total: teamLeads.length,
     unassigned: unassignedLeads.length,
-    qualified: teamLeads.filter(l => l.status === 'qualified').length,
+    qualified: teamLeads.filter(l => l.status === 'qualified' || l.status === 'IN_PIPELINE' || l.status === 'ATTENDED').length,
     totalValue: teamLeads.reduce((sum, lead) => sum + (lead.value || 0), 0)
   };
 
