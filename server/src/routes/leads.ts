@@ -91,6 +91,14 @@ router.get('/all', async (req, res) => {
             role: true
           }
         },
+        owner: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },
         // Notes: {
         //   // include: {
         //   //   createdBy: {
@@ -440,13 +448,13 @@ router.get('/analytics', async (req, res) => {
     // Calculate analytics
     const totalLeads = leads.length;
     const newLeads = leads.filter(lead => lead.status === 'NEW').length;
-    const qualifiedLeads = leads.filter(lead => lead.status === 'QUALIFIED').length;
-    const contactedLeads = leads.filter(lead => lead.status === 'CONTACTED').length;
-    const lostLeads = leads.filter(lead => lead.status === 'LOST').length;
-    const pendingLeads = leads.filter(lead => lead.status === 'PENDING').length;
+    const qualifiedLeads = leads.filter(lead => lead.status === 'IN_PIPELINE').length;
+    const contactedLeads = leads.filter(lead => lead.status === 'ATTENDED').length;
+    const lostLeads = leads.filter(lead => lead.status === 'NOT_ATTENDED').length;
+    const pendingLeads = leads.filter(lead => lead.status === 'CALL_AGAIN').length;
     
-    // Calculate total value (assuming each lead has a value field, defaulting to 0)
-    const totalValue = leads.reduce((sum, lead) => sum + (lead.value || 0), 0);
+    // Calculate total value (no value field in schema, so set to 0)
+    const totalValue = 0;
     
     // Calculate conversion rate (qualified + contacted / total)
     const conversionRate = totalLeads > 0 ? ((qualifiedLeads + contactedLeads) / totalLeads) * 100 : 0;
@@ -500,24 +508,88 @@ router.post('/assign', async (req, res) => {
       select: { id: true }
     });
 
+    logger.info(`Found ${existingLeads.length} leads out of ${leadIds.length} requested`);
+
     if (existingLeads.length !== leadIds.length) {
-      return res.status(404).json({ error: 'One or more leads not found' });
+      const foundIds = existingLeads.map(lead => lead.id);
+      const missingIds = leadIds.filter(id => !foundIds.includes(id));
+      logger.error(`Missing leads: ${missingIds.join(', ')}`);
+      return res.status(404).json({ 
+        error: 'One or more leads not found',
+        missingLeads: missingIds
+      });
     }
 
     // Update each lead to include the assignee in accessibleBy and set as owner
-    const updatePromises = leadIds.map(leadId => 
-      prisma.leads.update({
-        where: { id: leadId },
-        data: {
-          accessibleBy: {
-            connect: { id: assigneeId }
-          },
-          ownerId: assigneeId
-        }
-      })
-    );
+    // Use a transaction to ensure all updates succeed or fail together
+    const assignmentResults: Array<{
+      leadId: string;
+      success: boolean;
+      message?: string;
+      error?: string;
+    }> = [];
+    
+    await prisma.$transaction(async (tx) => {
+      for (const leadId of leadIds) {
+        try {
+          logger.info(`Assigning lead ${leadId} to user ${assigneeId}`);
+          
+          // First, check if the user is already in the accessibleBy relationship
+          const existingLead = await tx.leads.findUnique({
+            where: { id: leadId },
+            include: {
+              accessibleBy: {
+                select: { id: true, username: true }
+              }
+            }
+          });
 
-    await Promise.all(updatePromises);
+          if (!existingLead) {
+            throw new Error(`Lead ${leadId} not found during assignment`);
+          }
+
+          const isAlreadyAccessible = existingLead.accessibleBy.some(user => user.id === assigneeId);
+          
+          if (isAlreadyAccessible) {
+            logger.info(`User ${assigneeId} already has access to lead ${leadId}, updating owner only`);
+            await tx.leads.update({
+              where: { id: leadId },
+              data: {
+                ownerId: assigneeId
+              }
+            });
+          } else {
+            logger.info(`Adding user ${assigneeId} to accessibleBy for lead ${leadId}`);
+            await tx.leads.update({
+              where: { id: leadId },
+              data: {
+                accessibleBy: {
+                  connect: { id: assigneeId }
+                },
+                ownerId: assigneeId
+              }
+            });
+          }
+          
+          assignmentResults.push({
+            leadId,
+            success: true,
+            message: `Successfully assigned lead ${leadId} to user ${assigneeId}`
+          });
+          
+          logger.info(`Successfully assigned lead ${leadId} to user ${assigneeId}`);
+          
+        } catch (error: any) {
+          logger.error(`Failed to assign lead ${leadId} to user ${assigneeId}:`, error);
+          assignmentResults.push({
+            leadId,
+            success: false,
+            error: error.message || 'Unknown error occurred'
+          });
+          throw error; // Re-throw to rollback transaction
+        }
+      }
+    });
 
     // Create assignment notes if provided
     if (notes && notes.trim()) {
@@ -534,8 +606,31 @@ router.post('/assign', async (req, res) => {
       await Promise.all(notePromises);
     }
 
+    // Verify the assignment was successful
+    const updatedLeads = await prisma.leads.findMany({
+      where: {
+        id: { in: leadIds }
+      },
+      select: {
+        id: true,
+        ownerId: true,
+        accessibleBy: {
+          select: { id: true, username: true }
+        }
+      }
+    });
+
+    logger.info(`Assignment verification: ${updatedLeads.length} leads updated`);
+    updatedLeads.forEach(lead => {
+      logger.info(`Lead ${lead.id}: owner=${lead.ownerId}, accessibleBy=${lead.accessibleBy.map(u => u.username).join(', ')}`);
+    });
+
+    // Count successful assignments
+    const successfulAssignments = assignmentResults.filter(result => result.success).length;
+    const failedAssignments = assignmentResults.filter(result => !result.success);
+
     res.json({ 
-      message: `Successfully assigned ${leadIds.length} lead(s) to ${assignee.username}`,
+      message: `Successfully assigned ${successfulAssignments} out of ${leadIds.length} lead(s) to ${assignee.username}`,
       assignedLeads: leadIds,
       assignee: {
         id: assignee.id,
@@ -544,12 +639,62 @@ router.post('/assign', async (req, res) => {
       owner: {
         id: assignee.id,
         username: assignee.username
+      },
+      assignmentResults: assignmentResults,
+      summary: {
+        total: leadIds.length,
+        successful: successfulAssignments,
+        failed: failedAssignments.length,
+        failures: failedAssignments
+      },
+      verification: {
+        totalUpdated: updatedLeads.length,
+        leads: updatedLeads.map(lead => ({
+          id: lead.id,
+          ownerId: lead.ownerId,
+          accessibleBy: lead.accessibleBy.map(u => u.username)
+        }))
       }
     });
 
-  } catch (error) {
+  } catch (error: any) {
     logger.error("Error in assignLeads controller:", error);
-    res.status(500).json({ error: "Failed to assign leads" });
+    
+    // Provide more detailed error information
+    let errorMessage = "Failed to assign leads";
+    let statusCode = 500;
+    
+    if (error?.message) {
+      errorMessage = error.message;
+    }
+    
+    // Check for specific Prisma errors
+    if (error?.code) {
+      switch (error.code) {
+        case 'P2002':
+          errorMessage = "Database constraint violation - user may already be assigned to some leads";
+          statusCode = 409;
+          break;
+        case 'P2025':
+          errorMessage = "One or more leads not found";
+          statusCode = 404;
+          break;
+        case 'P2003':
+          errorMessage = "Invalid user ID provided";
+          statusCode = 400;
+          break;
+        default:
+          errorMessage = `Database error: ${error.code}`;
+      }
+    }
+    
+    res.status(statusCode).json({ 
+      error: errorMessage,
+      details: error?.message,
+      code: error?.code,
+      leadIds: req.body?.leadIds || [],
+      assigneeId: req.body?.assigneeId || null
+    });
   }
 });
 

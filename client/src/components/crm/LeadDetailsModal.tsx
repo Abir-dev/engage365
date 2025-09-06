@@ -268,7 +268,7 @@ const LeadDetailsModal = ({
                     <span className="text-sm text-muted-foreground">Owner</span>
                   </div>
                   <span className="font-medium">
-                    {lead.owner || 'Unassigned'}
+                    {lead.owner ? (typeof lead.owner === 'string' ? lead.owner : lead.owner.username) : 'Unassigned'}
                   </span>
                 </div>
               </CardContent>

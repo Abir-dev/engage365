@@ -32,7 +32,10 @@ const EmployeeDashboard = ({
   const [selectedLeadForReview, setSelectedLeadForReview] = useState<Lead | null>(null);
 
   // Filter leads assigned to current user
-  const myLeads = leads.filter(lead => lead.owner === currentUser?.name);
+  const myLeads = leads.filter(lead => {
+    const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
+    return ownerName === currentUser?.name;
+  });
   const pendingLeads = myLeads.filter(lead => lead.status === 'pending');
   const activeLeads = myLeads.filter(lead => lead.status !== 'pending' && lead.status !== 'lost');
 

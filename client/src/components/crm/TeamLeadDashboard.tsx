@@ -45,13 +45,20 @@ const TeamLeadDashboard = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Filter leads for team (assigned to TL or team members)
-  const teamLeads = leads.filter(lead => 
-    lead.owner === currentUser?.name || 
-    teamMembers.some(member => member.name === lead.owner)
-  );
+  const teamLeads = leads.filter(lead => {
+    const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
+    return ownerName === currentUser?.name || 
+           teamMembers.some(member => member.name === ownerName);
+  });
 
-  const unassignedLeads = leads.filter(lead => !lead.owner);
-  const myLeads = leads.filter(lead => lead.owner === currentUser?.name);
+  const unassignedLeads = leads.filter(lead => {
+    const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
+    return !ownerName;
+  });
+  const myLeads = leads.filter(lead => {
+    const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
+    return ownerName === currentUser?.name;
+  });
 
   const teamStats = {
     total: teamLeads.length,
@@ -249,7 +256,7 @@ const TeamLeadDashboard = ({
                     </div>
                     <div className="text-xs text-muted-foreground">{lead.company}</div>
                     <div className="text-xs text-muted-foreground">
-                      {lead.owner} • {formatDate(lead.updatedAt)}
+                      {typeof lead.owner === 'string' ? lead.owner : lead.owner?.username || 'Unassigned'} • {formatDate(lead.updatedAt)}
                     </div>
                   </div>
                 ))}

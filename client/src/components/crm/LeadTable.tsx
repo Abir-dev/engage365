@@ -182,7 +182,7 @@ const LeadTable = ({
                   <StatusBadge status={lead.status} />
                 </TableCell>
                 <TableCell className="text-muted-foreground">
-                  {lead.owner.username || 'Unassigned'}
+                  {lead.owner?.username || 'Unassigned'}
                 </TableCell>
                 <TableCell>
                   {lead.value ? (

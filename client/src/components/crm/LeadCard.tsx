@@ -16,7 +16,10 @@ export interface Lead {
   company: string;
   status: LeadStatus | PrismaLeadStatus;
   owner?: {
+    id: string;
     username: string;
+    email: string;
+    role: string;
   };
   createdAt: string;
   updatedAt: string;
@@ -138,7 +141,7 @@ const LeadCard = ({ lead, onEdit, onViewDetails, onStatusChange, showActions = t
             <span>Created {formatDate(lead.createdAt)}</span>
           </div>
           {lead.owner && (
-            <span>Owned by {lead.owner.username}</span>
+            <span>Owned by {typeof lead.owner === 'string' ? lead.owner : lead.owner.username}</span>
           )}
         </div>
 
