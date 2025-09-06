@@ -170,9 +170,13 @@ export const createLead = async (leadData: any): Promise<Lead> => {
 };
 
 // Update a lead
-export const updateLead = async (leadId: string, updatedData: Partial<Lead>): Promise<Lead> => {
+export const updateLead = async (leadId: string, updatedData: Partial<Lead>, userId?: string): Promise<Lead> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/leads/${leadId}`, {
+    let url = `${API_BASE_URL}/leads/${leadId}`;
+    if (userId) {
+      url += `?userId=${encodeURIComponent(userId)}`;
+    }
+    const response = await fetch(url, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',

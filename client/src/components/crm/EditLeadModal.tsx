@@ -7,20 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Lead } from "./LeadCard";
-import { LeadStatus } from "./StatusBadge";
-import { 
-  Edit, 
-  Building2, 
-  User, 
-  Mail, 
-  Phone, 
-  DollarSign, 
-  AlertCircle,
-  Save,
-  X,
-  Target,
-  Tag
-} from "lucide-react";
+import { Edit, Building2, User, Mail, Phone, DollarSign, AlertCircle } from "lucide-react";
 import { useUser } from "@/contexts/UserContext";
 import { updateLead } from "@/services/leadsService";
 import { toast } from "@/hooks/use-toast";
@@ -34,13 +21,13 @@ interface EditLeadModalProps {
   isSubmitting?: boolean;
 }
 
-const EditLeadModal = ({ 
-  lead, 
-  isOpen, 
-  onClose, 
+const EditLeadModal = ({
+  lead,
+  isOpen,
+  onClose,
   onUpdateLead,
   userRole = 'employee',
-  isSubmitting = false 
+  isSubmitting = false
 }: EditLeadModalProps) => {
   const { user } = useUser();
   const [formData, setFormData] = useState({
@@ -48,16 +35,13 @@ const EditLeadModal = ({
     email: "",
     phone: "",
     company: "",
-    source: "",
+    source: "Website Form",
     value: "",
     priority: "medium" as 'low' | 'medium' | 'high',
-    status: "new" as LeadStatus,
-    notes: "",
-    owner: ""
+    notes: ""
   });
-  
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [isValidating, setIsValidating] = useState(false);
+
+  const [isSubmittingState, setIsSubmittingState] = useState(false);
 
   // Populate form when lead changes
   useEffect(() => {
@@ -67,55 +51,20 @@ const EditLeadModal = ({
         email: lead.email || "",
         phone: lead.phone || "",
         company: lead.company || "",
-        source: lead.source || "",
+        source: lead.source || "Website Form",
         value: lead.value?.toString() || "",
         priority: lead.priority || "medium",
-        status: lead.status || "new",
-        notes: lead.notes || "",
-        owner: lead.owner || ""
+        notes: lead.notes || ""
+
+        owner: typeof lead.owner === 'string' ? lead.owner : lead.owner?.username || ""
       });
     }
   }, [lead]);
 
-  const validateForm = (): boolean => {
-    const newErrors: Record<string, string> = {};
-
-    // Name validation
-    if (!formData.name.trim()) {
-      newErrors.name = "Lead name is required";
-    }
-
-    // Email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!formData.email.trim()) {
-      newErrors.email = "Email is required";
-    } else if (!emailRegex.test(formData.email)) {
-      newErrors.email = "Please enter a valid email address";
-    }
-
-    // Company validation
-    if (!formData.company.trim()) {
-      newErrors.company = "Company is required";
-    }
-
-    // Value validation (if provided)
-    if (formData.value && (isNaN(Number(formData.value)) || Number(formData.value) < 0)) {
-      newErrors.value = "Please enter a valid positive number";
-    }
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!lead || !validateForm()) {
-      return;
-    }
+    setIsSubmittingState(true);
 
-    setIsValidating(true);
-    
     try {
       const updatedData: Partial<Lead> = {
         name: formData.name,
@@ -125,49 +74,42 @@ const EditLeadModal = ({
         source: formData.source,
         value: formData.value ? parseInt(formData.value) : undefined,
         priority: formData.priority,
-        status: formData.status,
         notes: formData.notes,
-        owner: formData.owner,
         updatedAt: new Date().toISOString()
       };
-      
+
       // Call the API to update the lead
-      const updatedLead = await updateLead(lead.id, updatedData);
-      
+      const updatedLead = await updateLead(lead!.id, updatedData);
+
       // Call the parent handler
-      await onUpdateLead(lead.id, updatedData);
-      
+      await onUpdateLead(lead!.id, updatedData);
+
       toast({
         title: "Lead Updated",
         description: `${updatedLead.name} has been updated successfully`,
       });
-      
+
       onClose();
     } catch (error) {
-      console.error("Error updating lead:", error);
+      console.error('Error updating lead:', error);
       toast({
         title: "Error",
         description: "Failed to update lead. Please try again.",
         variant: "destructive",
       });
     } finally {
-      setIsValidating(false);
+      setIsSubmittingState(false);
     }
   };
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
-    
-    // Clear error for this field when user starts typing
-    if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: "" }));
-    }
   };
 
   const sources = [
     "Website Form",
     "Cold Call",
-    "Email Campaign", 
+    "Email Campaign",
     "Social Media",
     "Referral",
     "Trade Show",
@@ -176,121 +118,97 @@ const EditLeadModal = ({
     "Other"
   ];
 
-  const statuses: LeadStatus[] = ["new", "contacted", "qualified", "lost"];
-  if (userRole === 'admin') {
-    statuses.push("pending");
-  }
-
   if (!lead) return null;
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[700px] bg-card max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[600px] bg-card">
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold flex items-center">
             <Edit className="h-5 w-5 mr-2 text-primary" />
-            Edit Lead: {lead.name}
+            Edit Lead
           </DialogTitle>
           <DialogDescription>
-            Update the lead information below. All changes will be saved immediately.
+            Update the lead information below.
           </DialogDescription>
         </DialogHeader>
-
-        {userRole === 'employee' && (
-          <Alert className="bg-blue/10 border-blue/20">
-            <AlertCircle className="h-4 w-4 text-blue" />
-            <AlertDescription className="text-blue-foreground">
-              <strong>Note:</strong> Some status changes may require supervisor approval depending on your role permissions.
-            </AlertDescription>
-          </Alert>
-        )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Personal Information */}
           <div className="space-y-4">
-            <h3 className="text-lg font-medium text-foreground flex items-center">
-              <User className="h-5 w-5 mr-2 text-primary" />
-              Contact Information
-            </h3>
+            <h3 className="text-lg font-medium text-foreground">Contact Information</h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="edit-name" className="text-sm font-medium">
-                  Full Name <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="edit-name"
-                  value={formData.name}
-                  onChange={(e) => handleInputChange('name', e.target.value)}
-                  placeholder="John Doe"
-                  className={errors.name ? "border-red-500" : ""}
-                />
-                {errors.name && (
-                  <p className="text-sm text-red-500">{errors.name}</p>
-                )}
+                <Label htmlFor="name">Full Name *</Label>
+                <div className="relative">
+                  <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="name"
+                    value={formData.name}
+                    onChange={(e) => handleChange('name', e.target.value)}
+                    placeholder="John Doe"
+                    className="pl-10"
+                    required
+                  />
+                </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="edit-email" className="text-sm font-medium">
-                  Email Address <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="edit-email"
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => handleInputChange('email', e.target.value)}
-                  placeholder="john@company.com"
-                  className={errors.email ? "border-red-500" : ""}
-                />
-                {errors.email && (
-                  <p className="text-sm text-red-500">{errors.email}</p>
-                )}
+                <Label htmlFor="email">Email Address *</Label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="email"
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => handleChange('email', e.target.value)}
+                    placeholder="john@company.com"
+                    className="pl-10"
+                    required
+                  />
+                </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="edit-phone" className="text-sm font-medium">
-                  Phone Number
-                </Label>
-                <Input
-                  id="edit-phone"
-                  value={formData.phone}
-                  onChange={(e) => handleInputChange('phone', e.target.value)}
-                  placeholder="+1 (555) 123-4567"
-                />
+                <Label htmlFor="phone">Phone Number</Label>
+                <div className="relative">
+                  <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="phone"
+                    value={formData.phone}
+                    onChange={(e) => handleChange('phone', e.target.value)}
+                    placeholder="+1 (555) 123-4567"
+                    className="pl-10"
+                  />
+                </div>
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="edit-company" className="text-sm font-medium">
-                  Company <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="edit-company"
-                  value={formData.company}
-                  onChange={(e) => handleInputChange('company', e.target.value)}
-                  placeholder="Acme Corporation"
-                  className={errors.company ? "border-red-500" : ""}
-                />
-                {errors.company && (
-                  <p className="text-sm text-red-500">{errors.company}</p>
-                )}
+                <Label htmlFor="company">Company *</Label>
+                <div className="relative">
+                  <Building2 className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="company"
+                    value={formData.company}
+                    onChange={(e) => handleChange('company', e.target.value)}
+                    placeholder="Acme Corporation"
+                    className="pl-10"
+                    required
+                  />
+                </div>
               </div>
             </div>
           </div>
 
           {/* Lead Details */}
           <div className="space-y-4">
-            <h3 className="text-lg font-medium text-foreground flex items-center">
-              <Target className="h-5 w-5 mr-2 text-primary" />
-              Lead Details
-            </h3>
+            <h3 className="text-lg font-medium text-foreground">Lead Details</h3>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="edit-source" className="text-sm font-medium">
-                  <Tag className="h-4 w-4 inline mr-1" />
-                  Source
-                </Label>
-                <Select value={formData.source} onValueChange={(value) => handleInputChange('source', value)}>
+                <Label htmlFor="source">Source</Label>
+                <Select value={formData.source} onValueChange={(value) => handleChange('source', value)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
@@ -305,10 +223,8 @@ const EditLeadModal = ({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="edit-priority" className="text-sm font-medium">
-                  Priority
-                </Label>
-                <Select value={formData.priority} onValueChange={(value: any) => handleInputChange('priority', value)}>
+                <Label htmlFor="priority">Priority</Label>
+                <Select value={formData.priority} onValueChange={(value: 'low' | 'medium' | 'high') => handleChange('priority', value)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
@@ -321,98 +237,48 @@ const EditLeadModal = ({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="edit-status" className="text-sm font-medium">
-                  Status
-                </Label>
-                <Select value={formData.status} onValueChange={(value: any) => handleInputChange('status', value)}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {statuses.map((status) => (
-                      <SelectItem key={status} value={status}>
-                        {status.charAt(0).toUpperCase() + status.slice(1)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="edit-value" className="text-sm font-medium">
-                  <DollarSign className="h-4 w-4 inline mr-1" />
-                  Est. Value ($)
-                </Label>
-                <Input
-                  id="edit-value"
-                  type="number"
-                  value={formData.value}
-                  onChange={(e) => handleInputChange('value', e.target.value)}
-                  placeholder="25000"
-                  className={errors.value ? "border-red-500" : ""}
-                />
-                {errors.value && (
-                  <p className="text-sm text-red-500">{errors.value}</p>
-                )}
+                <Label htmlFor="value">Est. Value ($)</Label>
+                <div className="relative">
+                  <DollarSign className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="value"
+                    type="number"
+                    value={formData.value}
+                    onChange={(e) => handleChange('value', e.target.value)}
+                    placeholder="25000"
+                    className="pl-10"
+                  />
+                </div>
               </div>
             </div>
 
-            {/* Owner field (admin/team_lead only) */}
-            {(userRole === 'admin' || userRole === 'team_lead') && (
-              <div className="space-y-2">
-                <Label htmlFor="edit-owner" className="text-sm font-medium">
-                  Owner
-                </Label>
-                <Input
-                  id="edit-owner"
-                  value={formData.owner}
-                  onChange={(e) => handleInputChange('owner', e.target.value)}
-                  placeholder="Assigned team member"
-                />
-              </div>
-            )}
-
             <div className="space-y-2">
-              <Label htmlFor="edit-notes" className="text-sm font-medium">
-                Notes
-              </Label>
+              <Label htmlFor="notes">Notes</Label>
               <Textarea
-                id="edit-notes"
+                id="notes"
                 value={formData.notes}
-                onChange={(e) => handleInputChange('notes', e.target.value)}
+                onChange={(e) => handleChange('notes', e.target.value)}
                 placeholder="Additional information about this lead..."
-                rows={4}
+                rows={3}
               />
             </div>
           </div>
 
           {/* Form Actions */}
           <div className="flex justify-end space-x-3 pt-6 border-t">
-            <Button 
-              type="button" 
-              variant="outline" 
+            <Button
+              type="button"
+              variant="outline"
               onClick={onClose}
-              disabled={isSubmitting || isValidating}
             >
-              <X className="h-4 w-4 mr-2" />
               Cancel
             </Button>
-            <Button 
-              type="submit" 
-              disabled={isSubmitting || isValidating}
-              className="gradient-primary text-white min-w-[120px]"
+            <Button
+              type="submit"
+              disabled={isSubmittingState}
+              className="gradient-primary text-white"
             >
-              {isSubmitting || isValidating ? (
-                <div className="flex items-center">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                  Updating...
-                </div>
-              ) : (
-                <>
-                  <Save className="h-4 w-4 mr-2" />
-                  Update Lead
-                </>
-              )}
+              {isSubmittingState ? "Updating..." : "Update Lead"}
             </Button>
           </div>
         </form>

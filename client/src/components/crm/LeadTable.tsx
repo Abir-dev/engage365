@@ -166,6 +166,7 @@ const LeadTable = ({
                   <TableCell>
                     <Checkbox
                       checked={selectedLeads.includes(lead.id)}
+                      onClick={(e) => e.stopPropagation()}
                       onCheckedChange={(checked) => handleSelectLead(lead.id, checked as boolean)}
                     />
                   </TableCell>
@@ -181,7 +182,7 @@ const LeadTable = ({
                   <StatusBadge status={lead.status} />
                 </TableCell>
                 <TableCell className="text-muted-foreground">
-                  {lead.owner || 'Unassigned'}
+                  {lead.owner.username || 'Unassigned'}
                 </TableCell>
                 <TableCell>
                   {lead.value ? (
@@ -207,7 +208,7 @@ const LeadTable = ({
                         <Eye className="mr-2 h-4 w-4" />
                         View Details
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onEdit?.(lead)}>
+                      <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit?.(lead); }}>
                         <Edit className="mr-2 h-4 w-4" />
                         Edit Lead
                       </DropdownMenuItem>
