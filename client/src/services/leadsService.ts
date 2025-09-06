@@ -4,7 +4,9 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
 
 export interface Lead {
   id: string;
-  name: string;
+  name?: string;
+  firstName?: string;
+  lastName?: string;
   email: string;
   phone: string;
   company: string;
@@ -85,9 +87,9 @@ export const fetchLeads = async (userId: string): Promise<Lead[]> => {
 };
 
 // Fetch analytics data
-export const fetchAnalytics = async (): Promise<AnalyticsData> => {
+export const fetchAnalytics = async (userId: string): Promise<AnalyticsData> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/leads/analytics`, {
+    const response = await fetch(`${API_BASE_URL}/leads/analytics?userId=${encodeURIComponent(userId)}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',

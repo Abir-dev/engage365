@@ -417,4 +417,140 @@ router.patch('/:id/reject', async (req, res) => {
   }
 });
 
+// GET /api/leads/analytics - Get analytics data
+router.get('/analytics', async (req, res) => {
+  try {
+    const { userId } = req.query;
+    
+    if (!userId || typeof userId !== 'string') {
+      return res.status(400).json({ error: 'UserId is required' });
+    }
+
+    // Get all leads accessible by the user
+    const leads = await prisma.leads.findMany({
+      where: {
+        accessibleBy: {
+          some: {
+            id: userId
+          }
+        }
+      }
+    });
+
+    // Calculate analytics
+    const totalLeads = leads.length;
+    const newLeads = leads.filter(lead => lead.status === 'NEW').length;
+    const qualifiedLeads = leads.filter(lead => lead.status === 'QUALIFIED').length;
+    const contactedLeads = leads.filter(lead => lead.status === 'CONTACTED').length;
+    const lostLeads = leads.filter(lead => lead.status === 'LOST').length;
+    const pendingLeads = leads.filter(lead => lead.status === 'PENDING').length;
+    
+    // Calculate total value (assuming each lead has a value field, defaulting to 0)
+    const totalValue = leads.reduce((sum, lead) => sum + (lead.value || 0), 0);
+    
+    // Calculate conversion rate (qualified + contacted / total)
+    const conversionRate = totalLeads > 0 ? ((qualifiedLeads + contactedLeads) / totalLeads) * 100 : 0;
+
+    const analytics = {
+      totalLeads,
+      newLeads,
+      qualifiedLeads,
+      contactedLeads,
+      lostLeads,
+      pendingLeads,
+      totalValue,
+      conversionRate: Math.round(conversionRate * 100) / 100 // Round to 2 decimal places
+    };
+
+    res.json({ analytics });
+  } catch (error) {
+    logger.error("Error in getAnalytics controller:", error);
+    res.status(500).json({ error: "Failed to get analytics" });
+  }
+});
+
+// POST /api/leads/assign - Assign leads to a user
+router.post('/assign', async (req, res) => {
+  try {
+    const { leadIds, assigneeId, notes } = req.body;
+
+    if (!leadIds || !Array.isArray(leadIds) || leadIds.length === 0) {
+      return res.status(400).json({ error: 'leadIds array is required and must not be empty' });
+    }
+
+    if (!assigneeId || typeof assigneeId !== 'string') {
+      return res.status(400).json({ error: 'assigneeId is required' });
+    }
+
+    // Verify the assignee exists
+    const assignee = await prisma.user.findUnique({
+      where: { id: assigneeId },
+      select: { id: true, username: true, role: true }
+    });
+
+    if (!assignee) {
+      return res.status(404).json({ error: 'Assignee not found' });
+    }
+
+    // Verify all leads exist
+    const existingLeads = await prisma.leads.findMany({
+      where: {
+        id: { in: leadIds }
+      },
+      select: { id: true }
+    });
+
+    if (existingLeads.length !== leadIds.length) {
+      return res.status(404).json({ error: 'One or more leads not found' });
+    }
+
+    // Update each lead to include the assignee in accessibleBy and set as owner
+    const updatePromises = leadIds.map(leadId => 
+      prisma.leads.update({
+        where: { id: leadId },
+        data: {
+          accessibleBy: {
+            connect: { id: assigneeId }
+          },
+          ownerId: assigneeId
+        }
+      })
+    );
+
+    await Promise.all(updatePromises);
+
+    // Create assignment notes if provided
+    if (notes && notes.trim()) {
+      const notePromises = leadIds.map(leadId =>
+        prisma.notes.create({
+          data: {
+            content: `Lead assigned to ${assignee.username}. ${notes}`,
+            leadId: leadId,
+            createdById: assigneeId
+          }
+        })
+      );
+
+      await Promise.all(notePromises);
+    }
+
+    res.json({ 
+      message: `Successfully assigned ${leadIds.length} lead(s) to ${assignee.username}`,
+      assignedLeads: leadIds,
+      assignee: {
+        id: assignee.id,
+        username: assignee.username
+      },
+      owner: {
+        id: assignee.id,
+        username: assignee.username
+      }
+    });
+
+  } catch (error) {
+    logger.error("Error in assignLeads controller:", error);
+    res.status(500).json({ error: "Failed to assign leads" });
+  }
+});
+
 export default router;

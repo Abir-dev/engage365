@@ -76,7 +76,7 @@ const AppContent = () => {
         // Fetch analytics for admin
         if (user.role === 'ADMIN') {
           try {
-            const analyticsData = await fetchAnalytics();
+            const analyticsData = await fetchAnalytics(user.id);
             setAnalytics(analyticsData);
           } catch (error) {
             console.warn('Failed to fetch analytics, using calculated data:', error);

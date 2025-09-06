@@ -6,6 +6,12 @@ import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import StatusBadge from "./StatusBadge";
 import { Lead } from "./LeadCard";
+
+// Extend the Lead interface to include firstName and lastName
+interface ExtendedLead extends Lead {
+  firstName?: string;
+  lastName?: string;
+}
 import { 
   User, 
   Mail, 
@@ -23,10 +29,10 @@ import {
 } from "lucide-react";
 
 interface LeadDetailsModalProps {
-  lead: Lead | null;
+  lead: ExtendedLead | null;
   isOpen: boolean;
   onClose: () => void;
-  onEdit?: (lead: Lead) => void;
+  onEdit?: (lead: ExtendedLead) => void;
   userRole?: 'admin' | 'team_lead' | 'employee';
 }
 
@@ -39,7 +45,8 @@ const LeadDetailsModal = ({
 }: LeadDetailsModalProps) => {
   if (!lead) return null;
 
-  const getInitials = (name: string) => {
+  const getInitials = (name: string | undefined) => {
+    if (!name) return '??';
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
   };
 
@@ -127,12 +134,12 @@ const LeadDetailsModal = ({
                 <div className="flex items-start space-x-4">
                   <Avatar className="h-16 w-16">
                     <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xl">
-                      {getInitials(lead.name)}
+                      {getInitials(lead.name || `${lead.firstName || ''} ${lead.lastName || ''}`.trim())}
                     </AvatarFallback>
                   </Avatar>
                   <div className="flex-1 space-y-3">
                     <div>
-                      <h2 className="text-2xl font-bold text-foreground">{lead.name}</h2>
+                      <h2 className="text-2xl font-bold text-foreground">{lead.name || `${lead.firstName || ''} ${lead.lastName || ''}`.trim()}</h2>
                       <p className="text-lg text-muted-foreground">{lead.company}</p>
                     </div>
                     <div className="flex items-center space-x-3">

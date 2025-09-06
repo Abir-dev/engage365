@@ -8,7 +8,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 export interface Lead {
   id: string;
-  name: string;
+  name?: string;
+  firstName?: string;
+  lastName?: string;
   email: string;
   phone: string;
   company: string;
@@ -31,8 +33,13 @@ interface LeadCardProps {
 }
 
 const LeadCard = ({ lead, onEdit, onViewDetails, onStatusChange, showActions = true }: LeadCardProps) => {
-  const getInitials = (name: string) => {
+  const getInitials = (name: string | undefined) => {
+    if (!name) return '??';
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
+  };
+
+  const getFullName = (lead: Lead) => {
+    return lead.name || `${lead.firstName || ''} ${lead.lastName || ''}`.trim();
   };
 
   const formatDate = (dateString: string) => {
@@ -55,12 +62,12 @@ const LeadCard = ({ lead, onEdit, onViewDetails, onStatusChange, showActions = t
         <div className="flex items-start space-x-3">
           <Avatar className="h-12 w-12">
             <AvatarFallback className="bg-primary text-primary-foreground font-semibold">
-              {getInitials(lead.name)}
+              {getInitials(getFullName(lead))}
             </AvatarFallback>
           </Avatar>
           <div className="space-y-1">
             <h3 className="font-semibold text-lg text-foreground leading-none">
-              {lead.name}
+              {getFullName(lead)}
             </h3>
             <div className="flex items-center space-x-2">
               <StatusBadge status={lead.status} />
