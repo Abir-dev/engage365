@@ -344,42 +344,88 @@ router.put('/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const { userId } = req.query;
-    const { firstName, lastName, email, phone, company, source, status, isApproved } = req.body;
+    const { firstName, lastName, email, phone, company, source, status, isApproved, notes } = req.body;
+
+    logger.info(`Updating lead ${id} with data:`, { firstName, lastName, email, phone, company, source, status, isApproved, notes });
+    logger.info(`Request params:`, { id, userId, query: req.query, body: req.body });
 
     if (!userId || typeof userId !== 'string') {
+      logger.error(`Invalid userId: ${userId} (type: ${typeof userId})`);
       return res.status(400).json({ error: 'UserId is required' });
     }
 
-    // Check if lead exists and is accessible by user
-    const existingLead = await prisma.leads.findFirst({
-      where: {
-        id,
+    // First, check if the lead exists at all
+    const leadExists = await prisma.leads.findUnique({
+      where: { id },
+      include: {
         accessibleBy: {
-          some: {
-            id: userId
-          }
+          select: { id: true, username: true }
+        },
+        createdBy: {
+          select: { id: true, username: true }
+        },
+        owner: {
+          select: { id: true, username: true }
         }
       }
     });
 
-    if (!existingLead) {
+    logger.info(`Lead ${id} exists:`, leadExists ? 'Yes' : 'No');
+    if (leadExists) {
+      logger.info(`Lead ${id} accessibleBy users:`, leadExists.accessibleBy.map(u => u.username));
+      logger.info(`Lead ${id} createdBy:`, leadExists.createdBy.username);
+      logger.info(`Lead ${id} owner:`, leadExists.owner?.username || 'None');
+      logger.info(`Requesting user ID: ${userId}`);
+    }
+
+    if (!leadExists) {
       return res.status(404).json({ error: 'Lead not found' });
     }
 
+    // Check if user has access to this lead
+    const hasAccess = leadExists.accessibleBy.some(user => user.id === userId) ||
+                     leadExists.createdById === userId ||
+                     leadExists.ownerId === userId;
+
+    logger.info(`User ${userId} has access to lead ${id}:`, hasAccess);
+    logger.info(`Access check details:`, {
+      accessibleByUsers: leadExists.accessibleBy.map(u => u.id),
+      createdById: leadExists.createdById,
+      ownerId: leadExists.ownerId,
+      requestingUserId: userId
+    });
+
+    if (!hasAccess) {
+      logger.error(`Access denied for user ${userId} to lead ${id}`);
+      return res.status(403).json({ error: 'Access denied to this lead' });
+    }
+
+    // Prepare update data - only include fields that are provided and not undefined
+    const updateData: any = {};
+    if (firstName !== undefined) updateData.firstName = firstName;
+    if (lastName !== undefined) updateData.lastName = lastName;
+    if (email !== undefined) updateData.email = email;
+    if (phone !== undefined) updateData.phone = phone;
+    if (company !== undefined) updateData.company = company;
+    if (source !== undefined) updateData.source = source;
+    if (status !== undefined) updateData.status = status;
+    if (typeof isApproved === 'boolean') updateData.isApproved = isApproved;
+
+    logger.info(`Update data for lead ${id}:`, updateData);
+
     const updatedLead = await prisma.leads.update({
       where: { id },
-      data: {
-        ...(firstName && { firstName }),
-        ...(lastName && { lastName }),
-        ...(email && { email }),
-        ...(phone && { phone }),
-        ...(company && { company }),
-        ...(source && { source }),
-        ...(status && { status }),
-        ...(typeof isApproved === 'boolean' && { isApproved })
-      },
+      data: updateData,
       include: {
         createdBy: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },
+        owner: {
           select: {
             id: true,
             username: true,
@@ -390,7 +436,20 @@ router.put('/:id', async (req, res) => {
       }
     });
 
-    res.json(updatedLead);
+    // If notes are provided, create a new note entry
+    if (notes !== undefined && notes.trim()) {
+      await prisma.notes.create({
+        data: {
+          content: notes,
+          leadId: id,
+          createdById: userId
+        }
+      });
+      logger.info(`Created note for lead ${id}:`, notes);
+    }
+
+    logger.info(`Successfully updated lead ${id}`);
+    res.json({ lead: updatedLead });
   } catch (error) {
     logger.error("Error in updateLead controller:", error);
     res.status(500).json({ error: "Failed to update lead" });

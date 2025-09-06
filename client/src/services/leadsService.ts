@@ -60,11 +60,14 @@ const transformLead = (lead: any): Lead => {
 // Fetch all leads for admin dashboard
 export const fetchAllLeads = async (): Promise<Lead[]> => {
   try {
+    // Get token from sessionStorage (primary) or localStorage (fallback)
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    
     const response = await fetch(`${API_BASE_URL}/leads/all`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        'Authorization': `Bearer ${token}`,
       },
     });
 
@@ -122,11 +125,14 @@ export const fetchLeads = async (userId: string): Promise<Lead[]> => {
 // Fetch analytics data
 export const fetchAnalytics = async (userId: string): Promise<AnalyticsData> => {
   try {
+    // Get token from sessionStorage (primary) or localStorage (fallback)
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    
     const response = await fetch(`${API_BASE_URL}/leads/analytics?userId=${encodeURIComponent(userId)}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        'Authorization': `Bearer ${token}`,
       },
     });
 
@@ -145,11 +151,14 @@ export const fetchAnalytics = async (userId: string): Promise<AnalyticsData> => 
 // Fetch team members
 export const fetchTeamMembers = async (): Promise<TeamMember[]> => {
   try {
+    // Get token from sessionStorage (primary) or localStorage (fallback)
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    
     const response = await fetch(`${API_BASE_URL}/users`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        'Authorization': `Bearer ${token}`,
       },
     });
 
@@ -168,6 +177,9 @@ export const fetchTeamMembers = async (): Promise<TeamMember[]> => {
 // Create a new lead
 export const createLead = async (leadData: any): Promise<Lead> => {
   try {
+    // Get token from sessionStorage (primary) or localStorage (fallback)
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    
     // Ensure we only send the fields the server expects
     const serverData = {
       firstName: leadData.firstName,
@@ -184,7 +196,7 @@ export const createLead = async (leadData: any): Promise<Lead> => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        'Authorization': `Bearer ${token}`,
       },
       body: JSON.stringify(serverData),
     });
@@ -205,24 +217,37 @@ export const createLead = async (leadData: any): Promise<Lead> => {
 // Update a lead
 export const updateLead = async (leadId: string, updatedData: Partial<Lead>, userId?: string): Promise<Lead> => {
   try {
+    // Get token from sessionStorage (primary) or localStorage (fallback)
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    console.log('Debug - Token for update lead request:', token ? 'Present' : 'Missing');
+    
     let url = `${API_BASE_URL}/leads/${leadId}`;
     if (userId) {
       url += `?userId=${encodeURIComponent(userId)}`;
     }
+    
+    console.log('Debug - Updating lead at:', url);
+    console.log('Debug - Update data:', updatedData);
+    
     const response = await fetch(url, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        'Authorization': `Bearer ${token}`,
       },
       body: JSON.stringify(updatedData),
     });
 
+    console.log('Debug - Update lead response status:', response.status);
+
     if (!response.ok) {
-      throw new Error(`Failed to update lead: ${response.statusText}`);
+      const errorText = await response.text();
+      console.error('Debug - Update lead error response:', errorText);
+      throw new Error(`Failed to update lead: ${response.status} ${response.statusText} - ${errorText}`);
     }
 
     const data = await response.json();
+    console.log('Debug - Update lead response data:', data);
     return data.lead || data;
   } catch (error) {
     console.error('Error updating lead:', error);
@@ -233,11 +258,14 @@ export const updateLead = async (leadId: string, updatedData: Partial<Lead>, use
 // Approve a lead
 export const approveLead = async (leadId: string): Promise<void> => {
   try {
+    // Get token from sessionStorage (primary) or localStorage (fallback)
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    
     const response = await fetch(`${API_BASE_URL}/leads/${leadId}/approve`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        'Authorization': `Bearer ${token}`,
       },
     });
 
@@ -253,11 +281,14 @@ export const approveLead = async (leadId: string): Promise<void> => {
 // Reject a lead
 export const rejectLead = async (leadId: string): Promise<void> => {
   try {
+    // Get token from sessionStorage (primary) or localStorage (fallback)
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    
     const response = await fetch(`${API_BASE_URL}/leads/${leadId}/reject`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        'Authorization': `Bearer ${token}`,
       },
     });
 
@@ -273,11 +304,14 @@ export const rejectLead = async (leadId: string): Promise<void> => {
 // Assign leads to team member
 export const assignLeads = async (leadIds: string[], assigneeId: string, notes?: string): Promise<void> => {
   try {
+    // Get token from sessionStorage (primary) or localStorage (fallback)
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    
     const response = await fetch(`${API_BASE_URL}/leads/assign`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        'Authorization': `Bearer ${token}`,
       },
       body: JSON.stringify({ leadIds, assigneeId, notes }),
     });

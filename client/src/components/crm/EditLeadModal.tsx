@@ -103,8 +103,7 @@ const EditLeadModal = ({
         company: formData.company,
         source: formData.source,
         status: statusMapping[formData.status],
-        notes: formData.notes,
-        updatedAt: new Date().toISOString()
+        notes: formData.notes
       };
 
       // Call the API to update the lead
