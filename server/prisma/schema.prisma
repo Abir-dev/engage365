@@ -18,11 +18,11 @@ model User {
   Notes         Notes[]
   // Leads created by this user (immutable)
   Leads         Leads[]      @relation("LeadCreatedBy")
-  LeadsAccessed Leads?       @relation("LeadsAccessibleBy", fields: [leadsId], references: [id])
-  leadsId       String?      @db.Uuid
+  // Leads accessible by this user (many-to-many)
+  accessibleLeads Leads[]    @relation("LeadsAccessibleBy")
   SubmittedBy   CallReview[] @relation("SubbittedBy")
   ReviewedBy    CallReview[] @relation("ReviewedBy")
-   // Leads currently owned by this user (transferable)
+  // Leads currently owned by this user (transferable)
   ownedLeads    Leads[]      @relation("LeadOwner")
 }
 
@@ -51,10 +51,11 @@ model Leads {
   source       String
   status       LeadStatus
   Notes        Notes[]
-    // Original creator (immutable)
+  // Original creator (immutable)
   createdById  String       @db.Uuid
   createdBy    User         @relation("LeadCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
   isApproved   Boolean      @default(false)
+  // Users who can access this lead (many-to-many)
   accessibleBy User[]       @relation("LeadsAccessibleBy")
   CallReview   CallReview[]
   // Current owner (transferable)
