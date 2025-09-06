@@ -85,6 +85,18 @@ export const authController = {
             )
         }
     },
+    // Add after login method
+    async logout(req: Request, res: Response) {
+        try {
+            // In JWT-based systems, logout is handled client-side by token removal
+            // Add any server-side cleanup logic here if needed
+            logger.info(`User logged out: ${req.user?.email}`);
+            res.status(200).json({ message: 'Logout successful' });
+        } catch (error) {
+            logger.error('Logout error:', error);
+            res.status(500).json({ message: 'Logout failed', error });
+        }
+    },
    
     async createUserInvitation(req: Request, res: Response) {
     try {

@@ -7,8 +7,7 @@ const router = Router();
 // Public routes (no authentication required)
 router.post('/register', authController.register);
 router.post('/login', authController.login);
-router.get('/invite/validate/:token', authController.validateInvitationToken);
-router.post('/invite/use', authController.useInvitation);
+router.post('/logout', authController.logout);  // Add before auth middleware
 
 // Protected routes (require authentication)
 router.use(authenticateUser); // Apply middleware to all routes below this line
