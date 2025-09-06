@@ -14,6 +14,7 @@ import LeadDetailsModal from "./LeadDetailsModal";
 import EditLeadModal from "./EditLeadModal";
 import AssignLeadModal, { TeamMember } from "./AssignLeadModal";
 import StatusBadge, { LeadStatus } from "./StatusBadge";
+import LeadTimeline from "./LeadTimeline";
 import { Lead } from "./LeadCard";
 import { CheckCircle, XCircle, Clock, Users, AlertTriangle, Plus, UserPlus, Settings, Eye, Edit } from "lucide-react";
 
@@ -74,11 +75,15 @@ const AdminDashboard = ({
     .slice(0, 5);
 
   const statusData = [
-    { status: 'new' as LeadStatus, count: leads.filter(l => l.status === 'new').length },
-    { status: 'contacted' as LeadStatus, count: leads.filter(l => l.status === 'contacted').length },
-    { status: 'qualified' as LeadStatus, count: leads.filter(l => l.status === 'qualified').length },
-    { status: 'lost' as LeadStatus, count: leads.filter(l => l.status === 'lost').length },
-    { status: 'pending' as LeadStatus, count: leads.filter(l => l.status === 'pending').length },
+    { status: 'not_connected_yet', count: 21 },
+    { status: 'dnp', count: 59 },
+    { status: 'call_again_later', count: 95 },
+    { status: 'not_attended', count: 111 },
+    { status: 'in_pipeline', count: 1 },
+    { status: 'promised_to_pay', count: 1 },
+    { status: 'closed', count: 13 },
+    { status: 'invalid_details_junk', count: 12 },
+    { status: 'closed_not_interested', count: 97 },
   ];
 
   const handleBulkApprove = () => {
@@ -201,35 +206,28 @@ const AdminDashboard = ({
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Charts */}
-            <div className="lg:col-span-2">
-              <LeadsChart statusData={statusData} />
-            </div>
-
-            {/* Recent Activity */}
-            <Card className="crm-card">
-              <CardHeader>
-                <CardTitle className="text-lg font-semibold flex items-center">
-                  <AlertTriangle className="h-5 w-5 mr-2 text-primary" />
-                  Recent Activity
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {recentActivity.map((lead) => (
-                  <div key={lead.id} className="flex items-center justify-between p-3 bg-muted/30 rounded-lg">
-                    <div className="space-y-1">
-                      <div className="font-medium text-sm">{lead.name}</div>
-                      <div className="text-xs text-muted-foreground">{lead.company}</div>
-                      <StatusBadge status={lead.status} />
-                    </div>
-                    <div className="text-xs text-muted-foreground text-right">
-                      {formatDate(lead.updatedAt)}
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <LeadsChart 
+              statusData={[
+                { status: 'not_connected_yet', count: 21 },
+                { status: 'dnp', count: 59 },
+                { status: 'call_again_later', count: 95 },
+                { status: 'not_attended', count: 111 },
+                { status: 'in_pipeline', count: 1 },
+                { status: 'promised_to_pay', count: 1 },
+                { status: 'closed', count: 13 },
+                { status: 'invalid_details_junk', count: 12 },
+                { status: 'closed_not_interested', count: 97 },
+              ]} 
+            />
+            <LeadTimeline 
+              leads={leads}
+              refreshLeads={async () => {
+                // This would be passed from parent component
+                console.log('Refreshing leads...');
+              }}
+              maxEvents={20}
+            />
           </div>
         </TabsContent>
 

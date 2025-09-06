@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { LeadStatus, PrismaLeadStatus } from "@/components/crm/StatusBadge";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
@@ -60,14 +61,11 @@ const transformLead = (lead: any): Lead => {
 // Fetch all leads for admin dashboard
 export const fetchAllLeads = async (): Promise<Lead[]> => {
   try {
-    // Get token from sessionStorage (primary) or localStorage (fallback)
-    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
-    
     const response = await fetch(`${API_BASE_URL}/leads/all`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
       },
     });
 
@@ -125,14 +123,11 @@ export const fetchLeads = async (userId: string): Promise<Lead[]> => {
 // Fetch analytics data
 export const fetchAnalytics = async (userId: string): Promise<AnalyticsData> => {
   try {
-    // Get token from sessionStorage (primary) or localStorage (fallback)
-    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
-    
     const response = await fetch(`${API_BASE_URL}/leads/analytics?userId=${encodeURIComponent(userId)}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
       },
     });
 
@@ -151,14 +146,11 @@ export const fetchAnalytics = async (userId: string): Promise<AnalyticsData> => 
 // Fetch team members
 export const fetchTeamMembers = async (): Promise<TeamMember[]> => {
   try {
-    // Get token from sessionStorage (primary) or localStorage (fallback)
-    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
-    
     const response = await fetch(`${API_BASE_URL}/users`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
       },
     });
 
@@ -177,9 +169,6 @@ export const fetchTeamMembers = async (): Promise<TeamMember[]> => {
 // Create a new lead
 export const createLead = async (leadData: any): Promise<Lead> => {
   try {
-    // Get token from sessionStorage (primary) or localStorage (fallback)
-    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
-    
     // Ensure we only send the fields the server expects
     const serverData = {
       firstName: leadData.firstName,
@@ -196,7 +185,7 @@ export const createLead = async (leadData: any): Promise<Lead> => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
       },
       body: JSON.stringify(serverData),
     });
@@ -217,37 +206,24 @@ export const createLead = async (leadData: any): Promise<Lead> => {
 // Update a lead
 export const updateLead = async (leadId: string, updatedData: Partial<Lead>, userId?: string): Promise<Lead> => {
   try {
-    // Get token from sessionStorage (primary) or localStorage (fallback)
-    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
-    console.log('Debug - Token for update lead request:', token ? 'Present' : 'Missing');
-    
     let url = `${API_BASE_URL}/leads/${leadId}`;
     if (userId) {
       url += `?userId=${encodeURIComponent(userId)}`;
     }
-    
-    console.log('Debug - Updating lead at:', url);
-    console.log('Debug - Update data:', updatedData);
-    
     const response = await fetch(url, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
       },
       body: JSON.stringify(updatedData),
     });
 
-    console.log('Debug - Update lead response status:', response.status);
-
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Debug - Update lead error response:', errorText);
-      throw new Error(`Failed to update lead: ${response.status} ${response.statusText} - ${errorText}`);
+      throw new Error(`Failed to update lead: ${response.statusText}`);
     }
 
     const data = await response.json();
-    console.log('Debug - Update lead response data:', data);
     return data.lead || data;
   } catch (error) {
     console.error('Error updating lead:', error);
@@ -258,14 +234,11 @@ export const updateLead = async (leadId: string, updatedData: Partial<Lead>, use
 // Approve a lead
 export const approveLead = async (leadId: string): Promise<void> => {
   try {
-    // Get token from sessionStorage (primary) or localStorage (fallback)
-    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
-    
     const response = await fetch(`${API_BASE_URL}/leads/${leadId}/approve`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
       },
     });
 
@@ -281,14 +254,11 @@ export const approveLead = async (leadId: string): Promise<void> => {
 // Reject a lead
 export const rejectLead = async (leadId: string): Promise<void> => {
   try {
-    // Get token from sessionStorage (primary) or localStorage (fallback)
-    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
-    
     const response = await fetch(`${API_BASE_URL}/leads/${leadId}/reject`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
       },
     });
 
@@ -304,14 +274,11 @@ export const rejectLead = async (leadId: string): Promise<void> => {
 // Assign leads to team member
 export const assignLeads = async (leadIds: string[], assigneeId: string, notes?: string): Promise<void> => {
   try {
-    // Get token from sessionStorage (primary) or localStorage (fallback)
-    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
-    
     const response = await fetch(`${API_BASE_URL}/leads/assign`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
       },
       body: JSON.stringify({ leadIds, assigneeId, notes }),
     });
@@ -323,4 +290,61 @@ export const assignLeads = async (leadIds: string[], assigneeId: string, notes?:
     console.error('Error assigning leads:', error);
     throw error;
   }
+};
+
+// Fetch timeline events for leads
+export const fetchTimelineEvents = async (userId?: string): Promise<any[]> => {
+  try {
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    let url = `${API_BASE_URL}/leads/timeline`;
+    if (userId) {
+      url += `?userId=${encodeURIComponent(userId)}`;
+    }
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch timeline events: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data.events || data;
+  } catch (error) {
+    console.error('Error fetching timeline events:', error);
+    throw error;
+  }
+};
+
+// Set up real-time updates using polling (can be replaced with WebSocket later)
+export const useRealtimeLeads = (userId: string, intervalMs: number = 30000) => {
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchData = async () => {
+    try {
+      const data = await fetchLeads(userId);
+      setLeads(data);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch leads');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+    
+    const interval = setInterval(fetchData, intervalMs);
+    return () => clearInterval(interval);
+  }, [userId, intervalMs]);
+
+  return { leads, isLoading, error, refetch: fetchData };
 };

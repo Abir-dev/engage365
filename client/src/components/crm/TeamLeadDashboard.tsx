@@ -9,6 +9,7 @@ import CallReviewForm from "./CallReviewForm";
 import LeadDetailsModal from "./LeadDetailsModal";
 import EditLeadModal from "./EditLeadModal";
 import AssignLeadModal, { TeamMember } from "./AssignLeadModal";
+import LeadTimeline from "./LeadTimeline";
 import { Lead } from "./LeadCard";
 import StatusBadge from "./StatusBadge";
 import { Users, Target, Phone, UserCheck, Settings } from "lucide-react";
@@ -204,7 +205,7 @@ const TeamLeadDashboard = ({
 
       {/* Main Content */}
       <Tabs defaultValue="team" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="team">Team Overview</TabsTrigger>
           <TabsTrigger value="unassigned" className="relative">
             Unassigned
@@ -219,51 +220,29 @@ const TeamLeadDashboard = ({
             <Phone className="h-4 w-4 mr-2" />
             Call Review
           </TabsTrigger>
+          <TabsTrigger value="timeline">
+            <Users className="h-4 w-4 mr-2" />
+            Timeline
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="team" className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Team Leads Table */}
-            <div className="lg:col-span-2">
-              <Card className="crm-card">
-                <CardHeader>
-                  <CardTitle className="text-lg font-semibold">Team Leads</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <LeadTable 
-                    leads={teamLeads}
-                    onViewDetails={handleViewLead}
-                    onEdit={handleEditLead}
-                    showBulkActions={true}
-                    userRole="team_lead"
-                    selectedLeads={selectedLeads}
-                    onSelectMultiple={setSelectedLeads}
-                  />
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Team Activity */}
-            <Card className="crm-card">
-              <CardHeader>
-                <CardTitle className="text-lg font-semibold">Recent Team Activity</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {recentActivity.map((lead) => (
-                  <div key={lead.id} className="p-3 bg-muted/30 rounded-lg space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="font-medium text-sm">{lead.name}</div>
-                      <StatusBadge status={lead.status} />
-                    </div>
-                    <div className="text-xs text-muted-foreground">{lead.company}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {typeof lead.owner === 'string' ? lead.owner : lead.owner?.username || 'Unassigned'} • {formatDate(lead.updatedAt)}
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          </div>
+          <Card className="crm-card">
+            <CardHeader>
+              <CardTitle className="text-lg font-semibold">Team Leads</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <LeadTable 
+                leads={teamLeads}
+                onViewDetails={handleViewLead}
+                onEdit={handleEditLead}
+                showBulkActions={true}
+                userRole="team_lead"
+                selectedLeads={selectedLeads}
+                onSelectMultiple={setSelectedLeads}
+              />
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="unassigned">
@@ -357,6 +336,17 @@ const TeamLeadDashboard = ({
               onSubmitReview={onSubmitCallReview}
             />
           </div>
+        </TabsContent>
+
+        <TabsContent value="timeline" className="space-y-6">
+          <LeadTimeline 
+            leads={teamLeads}
+            refreshLeads={async () => {
+              // This would be passed from parent component
+              console.log('Refreshing team leads...');
+            }}
+            maxEvents={30}
+          />
         </TabsContent>
       </Tabs>
 

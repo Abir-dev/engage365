@@ -37,15 +37,6 @@ const AnalyticsCards = ({ data, className }: AnalyticsCardsProps) => {
       color: "text-blue-600"
     },
     {
-      title: "Qualified Leads",
-      value: data.qualifiedLeads.toString(),
-      icon: CheckCircle,
-      description: "Ready to convert",
-      trend: "+8% from last month",
-      trendUp: true,
-      color: "text-green-600"
-    },
-    {
       title: "Pending Approval",
       value: data.pendingLeads.toString(),
       icon: Clock,
@@ -53,29 +44,11 @@ const AnalyticsCards = ({ data, className }: AnalyticsCardsProps) => {
       trend: "-2% from last week",
       trendUp: false,
       color: "text-purple-600"
-    },
-    {
-      title: "Pipeline Value",
-      value: `$${(data.totalValue / 1000).toFixed(0)}K`,
-      icon: DollarSign,
-      description: "Total potential revenue",
-      trend: "+15% from last month",
-      trendUp: true,
-      color: "text-success"
-    },
-    {
-      title: "Conversion Rate",
-      value: `${data.conversionRate}%`,
-      icon: TrendingUp,
-      description: "Qualified/Total leads",
-      trend: "+3% from last month",
-      trendUp: true,
-      color: "text-primary"
     }
   ];
 
   return (
-    <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 ${className}`}>
+    <div className={`grid grid-cols-1 md:grid-cols-3 gap-6 ${className}`}>
       {cards.map((card, index) => (
         <Card key={index} className="crm-card hover:shadow-lg transition-all duration-200">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">

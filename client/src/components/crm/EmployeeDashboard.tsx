@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import LeadTable from "./LeadTable";
 import CallReviewForm from "./CallReviewForm";
+import LeadTimeline from "./LeadTimeline";
 import { Lead } from "./LeadCard";
 import StatusBadge from "./StatusBadge";
 import { Send, User, Phone, Target, CheckCircle } from "lucide-react";
@@ -162,7 +163,7 @@ const EmployeeDashboard = ({
 
       {/* Main Content */}
       <Tabs defaultValue="active" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="active">
             Active Leads ({activeLeads.length})
           </TabsTrigger>
@@ -171,55 +172,27 @@ const EmployeeDashboard = ({
             Call Review
           </TabsTrigger>
           <TabsTrigger value="all">All My Leads</TabsTrigger>
+          <TabsTrigger value="timeline">
+            <User className="h-4 w-4 mr-2" />
+            Timeline
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="active" className="space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Active Leads Table */}
-            <div className="lg:col-span-2">
-              <Card className="crm-card">
-                <CardHeader>
-                  <CardTitle className="text-lg font-semibold">Active Leads</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <LeadTable 
-                    leads={activeLeads}
-                    onViewDetails={onViewLead}
-                    onEdit={onEditLead}
-                    userRole="employee"
-                    onSelectLead={setSelectedLeadForReview}
-                  />
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Recent Activity */}
-            <Card className="crm-card">
-              <CardHeader>
-                <CardTitle className="text-lg font-semibold">Recent Updates</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {recentLeads.length > 0 ? (
-                  recentLeads.map((lead) => (
-                    <div key={lead.id} className="p-3 bg-muted/30 rounded-lg space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div className="font-medium text-sm">{lead.name}</div>
-                        <StatusBadge status={lead.status} />
-                      </div>
-                      <div className="text-xs text-muted-foreground">{lead.company}</div>
-                      <div className="text-xs text-muted-foreground">
-                        Updated {formatDate(lead.updatedAt)}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-8">
-                    <p className="text-muted-foreground text-sm">No recent activity</p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+          <Card className="crm-card">
+            <CardHeader>
+              <CardTitle className="text-lg font-semibold">Active Leads</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <LeadTable 
+                leads={activeLeads}
+                onViewDetails={onViewLead}
+                onEdit={onEditLead}
+                userRole="employee"
+                onSelectLead={setSelectedLeadForReview}
+              />
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="call-review" className="space-y-6">
@@ -269,6 +242,17 @@ const EmployeeDashboard = ({
               />
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="timeline" className="space-y-6">
+          <LeadTimeline 
+            leads={myLeads}
+            refreshLeads={async () => {
+              // This would be passed from parent component
+              console.log('Refreshing my leads...');
+            }}
+            maxEvents={25}
+          />
         </TabsContent>
       </Tabs>
     </div>
