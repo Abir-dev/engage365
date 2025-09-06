@@ -187,7 +187,7 @@ const AdminDashboard = ({
 
       {/* Main Content Tabs */}
       <Tabs defaultValue="overview" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="pending" className="relative">
             Pending Approval
@@ -198,7 +198,6 @@ const AdminDashboard = ({
             )}
           </TabsTrigger>
           <TabsTrigger value="all-leads">All Leads</TabsTrigger>
-          <TabsTrigger value="analytics">Analytics</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
@@ -362,9 +361,6 @@ const AdminDashboard = ({
           </Card>
         </TabsContent>
 
-        <TabsContent value="analytics" className="space-y-6">
-          <LeadsChart statusData={statusData} />
-        </TabsContent>
       </Tabs>
 
       {/* Modals */}
