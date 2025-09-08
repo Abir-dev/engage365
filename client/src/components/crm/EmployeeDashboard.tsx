@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import LeadTable from "./LeadTable";
 import CallReviewForm from "./CallReviewForm";
 import LeadTimeline from "./LeadTimeline";
+import EditLeadModal from "./EditLeadModal";
 import { Lead } from "./LeadCard";
 import StatusBadge from "./StatusBadge";
 import AssignLeadModal, { TeamMember } from "./AssignLeadModal";
@@ -21,14 +22,18 @@ interface EmployeeDashboardProps {
   onSubmitCallReview?: (leadId: string, reviewData: any) => void;
   // Added for bulk-assign like Admin
   teamMembers?: TeamMember[];
-  onAssignLeads?: (leadIds: string[], assigneeId: string, notes?: string) => Promise<void>;
+  onAssignLeads?: (
+    leadIds: string[],
+    assigneeId: string,
+    notes?: string
+  ) => Promise<void>;
 }
 
-const EmployeeDashboard = ({ 
-  leads, 
-  currentUser, 
-  onRequestLead, 
-  onViewLead, 
+const EmployeeDashboard = ({
+  leads,
+  currentUser,
+  onRequestLead,
+  onViewLead,
   onEditLead,
   onUpdateLead,
   onSubmitCallReview,
@@ -36,55 +41,72 @@ const EmployeeDashboard = ({
   onAssignLeads,
 }: EmployeeDashboardProps) => {
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
-  const [selectedLeadForReview, setSelectedLeadForReview] = useState<Lead | null>(null);
+  const [selectedLeadForReview, setSelectedLeadForReview] =
+    useState<Lead | null>(null);
+  const [selectedLeadForEdit, setSelectedLeadForEdit] = useState<Lead | null>(
+    null
+  );
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Debug: Log all data
-  console.log('Debug - All leads:', leads);
-  console.log('Debug - Current user:', currentUser);
+  console.log("Debug - All leads:", leads);
+  console.log("Debug - Current user:", currentUser);
 
-  // Filter leads assigned to current user  
+  // Filter leads assigned to current user
   // For now, show all leads since the backend already filters by accessibleBy
-  const myLeads = leads.filter(lead => {
+  const myLeads = leads.filter((lead) => {
     // The backend API already filters by accessibleBy relationship
     // So all returned leads should be accessible to the current user
     return true;
   });
-  
-  console.log('Debug - My leads:', myLeads);
-  
-  const pendingLeads = myLeads.filter(lead => lead.status === 'pending' || lead.status === 'NEW');
-  const activeLeads = myLeads.filter(lead => 
-    lead.status !== 'pending' && 
-    lead.status !== 'lost' && 
-    lead.status !== 'NOT_ATTENDED' && 
-    lead.status !== 'DO_NOT_PICKUP' && 
-    lead.status !== 'CLOSED'
+
+  console.log("Debug - My leads:", myLeads);
+
+  const pendingLeads = myLeads.filter(
+    (lead) => lead.status === "pending" || lead.status === "NEW"
   );
-  
-  console.log('Debug - Active leads:', activeLeads);
-  console.log('Debug - Pending leads:', pendingLeads);
+  const activeLeads = myLeads.filter(
+    (lead) =>
+      lead.status !== "pending" &&
+      lead.status !== "lost" &&
+      lead.status !== "NOT_ATTENDED" &&
+      lead.status !== "DO_NOT_PICKUP" &&
+      lead.status !== "CLOSED"
+  );
+
+  console.log("Debug - Active leads:", activeLeads);
+  console.log("Debug - Pending leads:", pendingLeads);
 
   const recentLeads = myLeads
-    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .sort(
+      (a, b) =>
+        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+    )
     .slice(0, 3);
 
-  const handleUpdateLead = async (leadId: string, updatedData: Partial<Lead>) => {
+  const handleUpdateLead = async (
+    leadId: string,
+    updatedData: Partial<Lead>
+  ) => {
     try {
       await onUpdateLead?.(leadId, updatedData);
     } catch (error) {
-      console.error('Error updating lead:', error);
+      console.error("Error updating lead:", error);
       throw error;
     }
   };
 
+  const handleEditLead = (lead: Lead) => {
+    setSelectedLeadForEdit(lead);
+  };
+
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
+    return new Date(dateString).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     });
   };
 
@@ -92,8 +114,13 @@ const EmployeeDashboard = ({
     total: myLeads.length,
     active: activeLeads.length,
     pending: pendingLeads.length,
-    qualified: myLeads.filter(l => l.status === 'qualified' || l.status === 'IN_PIPELINE' || l.status === 'ATTENDED').length,
-    totalValue: myLeads.reduce((sum, lead) => sum + (lead.value || 0), 0)
+    qualified: myLeads.filter(
+      (l) =>
+        l.status === "qualified" ||
+        l.status === "IN_PIPELINE" ||
+        l.status === "ATTENDED"
+    ).length,
+    totalValue: myLeads.reduce((sum, lead) => sum + (lead.value || 0), 0),
   };
 
   return (
@@ -102,16 +129,25 @@ const EmployeeDashboard = ({
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
         <div>
           <h1 className="text-3xl font-bold text-foreground">My Dashboard</h1>
-          <p className="text-muted-foreground">Welcome back, {currentUser?.name}</p>
+          <p className="text-muted-foreground">
+            Welcome back, {currentUser?.name}
+          </p>
         </div>
         <div className="flex items-center space-x-2">
           {selectedLeads.length > 0 && (
-            <Button size="sm" variant="secondary" onClick={() => setShowAssignModal(true)}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setShowAssignModal(true)}
+            >
               <Settings className="h-4 w-4 mr-2" />
               Assign Selected ({selectedLeads.length})
             </Button>
           )}
-          <Button onClick={onRequestLead} className="gradient-primary text-white shadow-glow">
+          <Button
+            onClick={onRequestLead}
+            className="gradient-primary text-white shadow-glow"
+          >
             <Send className="h-4 w-4 mr-2" />
             Request New Lead
           </Button>
@@ -198,7 +234,9 @@ const EmployeeDashboard = ({
           <Card className="crm-card">
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle className="text-lg font-semibold">Active Leads</CardTitle>
+                <CardTitle className="text-lg font-semibold">
+                  Active Leads
+                </CardTitle>
                 {selectedLeads.length > 0 && (
                   <div className="flex items-center space-x-2">
                     <Button size="sm" onClick={() => setShowAssignModal(true)}>
@@ -210,10 +248,10 @@ const EmployeeDashboard = ({
               </div>
             </CardHeader>
             <CardContent>
-              <LeadTable 
+              <LeadTable
                 leads={activeLeads}
                 onViewDetails={onViewLead}
-                onEdit={onEditLead}
+                onEdit={handleEditLead}
                 userRole="employee"
                 onSelectLead={setSelectedLeadForReview}
                 showBulkActions={true}
@@ -238,10 +276,10 @@ const EmployeeDashboard = ({
                 </p>
               </CardHeader>
               <CardContent>
-                <LeadTable 
+                <LeadTable
                   leads={activeLeads}
                   onViewDetails={onViewLead}
-                  onEdit={onEditLead}
+                  onEdit={handleEditLead}
                   userRole="employee"
                   onSelectLead={setSelectedLeadForReview}
                   selectedLead={selectedLeadForReview}
@@ -250,8 +288,8 @@ const EmployeeDashboard = ({
             </Card>
 
             {/* Call Review Form */}
-            <CallReviewForm 
-              selectedLead={selectedLeadForReview} 
+            <CallReviewForm
+              selectedLead={selectedLeadForReview}
               onSubmitReview={onSubmitCallReview}
             />
           </div>
@@ -261,7 +299,9 @@ const EmployeeDashboard = ({
           <Card className="crm-card">
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle className="text-lg font-semibold">All My Leads ({myLeads.length})</CardTitle>
+                <CardTitle className="text-lg font-semibold">
+                  All My Leads ({myLeads.length})
+                </CardTitle>
                 {selectedLeads.length > 0 && (
                   <div className="flex items-center space-x-2">
                     <Button size="sm" onClick={() => setShowAssignModal(true)}>
@@ -273,10 +313,10 @@ const EmployeeDashboard = ({
               </div>
             </CardHeader>
             <CardContent>
-              <LeadTable 
+              <LeadTable
                 leads={myLeads}
                 onViewDetails={onViewLead}
-                onEdit={onEditLead}
+                onEdit={handleEditLead}
                 userRole="employee"
                 showBulkActions={true}
                 selectedLeads={selectedLeads}
@@ -287,20 +327,34 @@ const EmployeeDashboard = ({
         </TabsContent>
 
         <TabsContent value="timeline" className="space-y-6">
-          <LeadTimeline 
+          <LeadTimeline
             leads={myLeads}
             refreshLeads={async () => {
               // This would be passed from parent component
-              console.log('Refreshing my leads...');
+              console.log("Refreshing my leads...");
             }}
             maxEvents={25}
           />
         </TabsContent>
       </Tabs>
 
+      {/* Edit Lead Modal */}
+      <EditLeadModal
+        lead={selectedLeadForEdit}
+        isOpen={!!selectedLeadForEdit}
+        onClose={() => setSelectedLeadForEdit(null)}
+        onUpdateLead={handleUpdateLead}
+        userRole="employee"
+        isSubmitting={isSubmitting}
+      />
+
       {/* Assign Leads Modal (Employee bulk-assign like Admin) */}
       <AssignLeadModal
-        leads={selectedLeads.map(id => leads.find(l => l.id === id)).filter(Boolean) as Lead[]}
+        leads={
+          selectedLeads
+            .map((id) => leads.find((l) => l.id === id))
+            .filter(Boolean) as Lead[]
+        }
         teamMembers={teamMembers}
         isOpen={showAssignModal}
         onClose={() => setShowAssignModal(false)}
