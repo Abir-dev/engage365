@@ -467,14 +467,6 @@ const AppContent = () => {
 
           {userRole === "team_lead" && (
             <>
-              <div className="mb-4 p-4 bg-yellow-100 border border-yellow-300 rounded">
-                <p className="text-sm text-yellow-800">
-                  Debug: Team Lead Dashboard Loading
-                </p>
-                <p className="text-xs text-yellow-600">
-                  User: {user.name}, Role: {user.role}, Mapped: {userRole}
-                </p>
-              </div>
               <TeamLeadDashboard
                 leads={leads}
                 currentUser={user}

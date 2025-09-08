@@ -45,6 +45,11 @@ const TeamLeadDashboard = ({
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Debug: Log all leads received
+  console.log('TeamLeadDashboard - All leads received:', leads);
+  console.log('TeamLeadDashboard - Current user:', currentUser);
+  console.log('TeamLeadDashboard - Team members:', teamMembers);
+
   // Filter leads for team (assigned to TL or team members)
   const teamLeads = leads.filter(lead => {
     const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
@@ -55,7 +60,7 @@ const TeamLeadDashboard = ({
 
   const unassignedLeads = leads.filter(lead => {
     const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
-    return !ownerName;
+    return ownerName !== null;
   });
   const myLeads = leads.filter(lead => {
     const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
@@ -68,6 +73,15 @@ const TeamLeadDashboard = ({
     qualified: teamLeads.filter(l => l.status === 'qualified' || l.status === 'IN_PIPELINE' || l.status === 'ATTENDED').length,
     totalValue: teamLeads.reduce((sum, lead) => sum + (lead.value || 0), 0)
   };
+
+  // Debug: Log lead counts
+  console.log('TeamLeadDashboard - Lead counts:', {
+    totalLeads: leads.length,
+    teamLeads: teamLeads.length,
+    unassignedLeads: unassignedLeads.length,
+    myLeads: myLeads.length,
+    teamStats
+  });
 
   const handleBulkAssign = () => {
     if (selectedLeads.length > 0) {
