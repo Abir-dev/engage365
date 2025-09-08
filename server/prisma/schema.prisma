@@ -24,6 +24,8 @@ model User {
   ReviewedBy    CallReview[] @relation("ReviewedBy")
   // Leads currently owned by this user (transferable)
   ownedLeads    Leads[]      @relation("LeadOwner")
+  // Lead modified by this user
+  modifiedLeads Leads[]      @relation("LeadModifiedBy")
 }
 
 model UserInvitation {
@@ -42,27 +44,49 @@ model UserInvitation {
 }
 
 model Leads {
-  id           String       @id @default(uuid()) @db.Uuid
-  firstName    String
-  lastName     String
-  email        String       @unique
-  phone        String
-  company      String
-  source       String
-  status       LeadStatus
-  Notes        Notes[]
+  id               String       @id @default(uuid()) @db.Uuid
+  
+  // Excel sheet columns mapping
+  leadId           String?      @unique // "Lead ID" column (Workshop_27/07)
+  date             DateTime?    // "Date" column (06-27-2025)
+  leadModifiedBy   String?      @db.Uuid // "Lead Modified By" - foreign key
+  leadType         LeadType?    // "Lead Type" column (Direct Lead, etc.)
+  customerName     String?      // "Customer Name" column (Kran Kumar)
+  contactNumber    String?      // "Contact Number" column (6291491726)
+  alternativeNo    String?      // "Alternative No." column (6291491726)
+  emailId          String?      // "Email ID" column (krankumar123@gmail.com)
+  education        String?      // "Education" column
+  passOutYear      String?      // "Pass Out Year" column
+  productOfInterest String?     // "Product of Interest" column (Launchpad)
+  followUpDate     DateTime?    // "Follow-up Date" column
+  currentStatus    LeadStatus?  // "Current Status" column (Fresh Lead)
+  remarks          String?      // "Remarks" column
+  
+  // Keep existing fields for backward compatibility (make them optional)
+  firstName        String?      // Map to customerName or keep separate
+  lastName         String?      // Can be derived from customerName
+  email            String?      // Map to emailId
+  phone            String?      // Map to contactNumber
+  company          String?      // Keep for existing data
+  source           String?      // Keep for existing data
+  status           LeadStatus?  // Map to currentStatus
+  
+  // Relationships
+  Notes            Notes[]
   // Original creator (immutable)
-  createdById  String       @db.Uuid
-  createdBy    User         @relation("LeadCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
-  isApproved   Boolean      @default(false)
+  createdById      String       @db.Uuid
+  createdBy        User         @relation("LeadCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+  isApproved       Boolean      @default(false)
   // Users who can access this lead (many-to-many)
-  accessibleBy User[]       @relation("LeadsAccessibleBy")
-  CallReview   CallReview[]
+  accessibleBy     User[]       @relation("LeadsAccessibleBy")
+  CallReview       CallReview[]
   // Current owner (transferable)
-  createdAt     DateTime? @default(now())
-  updatedAt     DateTime? @updatedAt
-  owner        User?        @relation("LeadOwner", fields: [ownerId], references: [id])
-  ownerId      String?      @db.Uuid
+  createdAt        DateTime?    @default(now())
+  updatedAt        DateTime?    @updatedAt
+  owner            User?        @relation("LeadOwner", fields: [ownerId], references: [id])
+  ownerId          String?      @db.Uuid
+  // Lead modified by user
+  modifiedUser     User?        @relation("LeadModifiedBy", fields: [leadModifiedBy], references: [id])
 }
 
 model Notes {
@@ -93,6 +117,17 @@ model CallReview {
   reviewedBy       User?            @relation("ReviewedBy", fields: [reviewedById], references: [id], onDelete: Cascade)
 }
 
+// New enum for Lead Type
+enum LeadType {
+  DIRECT_LEAD
+  REFERRAL_LEAD
+  WEBSITE_LEAD
+  SOCIAL_MEDIA_LEAD
+  COLD_CALL
+  B2C_STUDENT
+  // Add more as needed
+}
+
 enum CallType {
   INCOMING
   OUTGOING
@@ -117,6 +152,7 @@ enum LeadStatus {
   PROMISED_TO_PAY
   CLOSED
   NEW
+  FRESH_LEAD // Added from your Excel sheet
 }
 
 enum UserRole {
