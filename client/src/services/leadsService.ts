@@ -185,7 +185,7 @@ export const fetchAnalytics = async (userId: string): Promise<AnalyticsData> => 
 // Fetch team members
 export const fetchTeamMembers = async (): Promise<TeamMember[]> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/users/team-members`, {
+    const response = await fetch(`${API_BASE_URL}/users`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
@@ -198,7 +198,7 @@ export const fetchTeamMembers = async (): Promise<TeamMember[]> => {
     }
 
     const data = await response.json();
-    return data || [];
+     return data.users || data;
   } catch (error) {
     console.error('Error fetching team members:', error);
     throw error;

@@ -145,7 +145,7 @@ const TeamLeadDashboard = ({
       </div>
 
       {/* Quick Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <Card className="crm-card">
           <CardContent className="p-6">
             <div className="flex items-center space-x-3">
@@ -188,7 +188,7 @@ const TeamLeadDashboard = ({
           </CardContent>
         </Card>
 
-        <Card className="crm-card">
+        {/* <Card className="crm-card">
           <CardContent className="p-6">
             <div className="flex items-center space-x-3">
               <div className="p-2 bg-primary/10 rounded-lg">
@@ -200,7 +200,7 @@ const TeamLeadDashboard = ({
               </div>
             </div>
           </CardContent>
-        </Card>
+        </Card> */}
       </div>
 
       {/* Main Content */}
