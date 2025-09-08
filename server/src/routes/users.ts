@@ -249,7 +249,7 @@ router.get('/team-members', async (req, res) => {
       ...member,
       leadCount: member.Leads.length,
       activeLeadCount: member.Leads.filter(lead => 
-        !['CLOSED', 'DO_NOT_PICKUP'].includes(lead.status)
+        !['CLOSED', 'DO_NOT_PICKUP'].includes(lead.status || '')
       ).length
     }));
 

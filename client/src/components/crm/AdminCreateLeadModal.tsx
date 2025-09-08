@@ -157,11 +157,9 @@ const AdminCreateLeadModal = ({
       newErrors.contactNumber = "Contact Number is required";
     }
 
-    // Email validation
+    // Email validation (optional but if provided should be valid)
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!formData.emailId.trim()) {
-      newErrors.emailId = "Email ID is required";
-    } else if (!emailRegex.test(formData.emailId)) {
+    if (formData.emailId.trim() && !emailRegex.test(formData.emailId)) {
       newErrors.emailId = "Please enter a valid email address";
     }
 
@@ -460,7 +458,7 @@ const AdminCreateLeadModal = ({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div className="space-y-1">
                 <Label htmlFor="emailId" className="text-sm">
-                  Email ID *
+                  Email ID (Optional)
                 </Label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -475,7 +473,6 @@ const AdminCreateLeadModal = ({
                     className={`pl-10 h-9 ${
                       errors.emailId ? "border-red-500" : ""
                     }`}
-                    required
                   />
                 </div>
                 {errors.emailId && (
