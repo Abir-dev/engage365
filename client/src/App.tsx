@@ -496,6 +496,8 @@ const AppContent = () => {
               onEditLead={handleEditLead}
               onUpdateLead={handleUpdateLead}
               onSubmitCallReview={handleCallReview}
+              teamMembers={teamMembers}
+              onAssignLeads={handleAssignLeads}
             />
           )}
 
