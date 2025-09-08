@@ -11,19 +11,19 @@ import CreateLeadModal from "@/components/crm/CreateLeadModal";
 import { Lead } from "@/components/crm/LeadCard";
 import { mockLeads, mockUsers, mockAnalytics } from "@/data/mockData";
 import { UserProvider, useUser } from "./contexts/UserContext";
-import { 
-  fetchAllLeads, 
-  fetchLeads, 
-  fetchAnalytics, 
-  fetchTeamMembers, 
-  createLead, 
-  updateLead, 
-  approveLead, 
-  rejectLead, 
+import {
+  fetchAllLeads,
+  fetchLeads,
+  fetchAnalytics,
+  fetchTeamMembers,
+  createLead,
+  updateLead,
+  approveLead,
+  rejectLead,
   assignLeads,
   Lead as ApiLead,
   AnalyticsData,
-  TeamMember
+  TeamMember,
 } from "@/services/leadsService";
 
 interface User {
@@ -70,47 +70,90 @@ const AppContent = () => {
       setIsLoadingData(true);
       try {
         // Fetch leads based on user role
-        console.log('Debug - Fetching leads for user:', { userId: user.id, role: user.role });
-        const leadsData = user.role === 'ADMIN' ? await fetchAllLeads() : await fetchLeads(user.id);
-        console.log('Debug - Fetched leads data:', leadsData);
+        console.log("Debug - Fetching leads for user:", {
+          userId: user.id,
+          role: user.role,
+        });
+        const leadsData =
+          user.role === "ADMIN"
+            ? await fetchAllLeads()
+            : await fetchLeads(user.id);
+        console.log("Debug - Fetched leads data:", leadsData);
         setLeads(leadsData);
 
         // Fetch analytics for admin
-        if (user.role === 'ADMIN') {
+        if (user.role === "ADMIN") {
           try {
             const analyticsData = await fetchAnalytics(user.id);
             setAnalytics(analyticsData);
           } catch (error) {
-            console.warn('Failed to fetch analytics, using calculated data:', error);
+            console.warn(
+              "Failed to fetch analytics, using calculated data:",
+              error
+            );
             // Calculate analytics from leads if API fails
             const calculatedAnalytics = {
               totalLeads: leadsData.length,
-              newLeads: leadsData.filter((l) => l.status === "new" || l.status === "NEW").length,
-              qualifiedLeads: leadsData.filter((l) => l.status === "qualified" || l.status === "IN_PIPELINE" || l.status === "ATTENDED").length,
-              contactedLeads: leadsData.filter((l) => l.status === "contacted" || l.status === "ALREADY_CONTACTED").length,
-              lostLeads: leadsData.filter((l) => l.status === "lost" || l.status === "NOT_ATTENDED" || l.status === "DO_NOT_PICKUP").length,
-              pendingLeads: leadsData.filter((l) => l.status === "pending" || l.status === "CALL_AGAIN" || l.status === "LATER").length,
-              totalValue: leadsData.reduce((sum, lead) => sum + (lead.value || 0), 0),
-              conversionRate: Math.round(
-                (leadsData.filter((l) => l.status === "qualified" || l.status === "IN_PIPELINE" || l.status === "ATTENDED").length / leadsData.length) * 100
-              ) || 0,
+              newLeads: leadsData.filter(
+                (l) => l.status === "new" || l.status === "NEW"
+              ).length,
+              qualifiedLeads: leadsData.filter(
+                (l) =>
+                  l.status === "qualified" ||
+                  l.status === "IN_PIPELINE" ||
+                  l.status === "ATTENDED"
+              ).length,
+              contactedLeads: leadsData.filter(
+                (l) =>
+                  l.status === "contacted" || l.status === "ALREADY_CONTACTED"
+              ).length,
+              lostLeads: leadsData.filter(
+                (l) =>
+                  l.status === "lost" ||
+                  l.status === "NOT_ATTENDED" ||
+                  l.status === "DO_NOT_PICKUP"
+              ).length,
+              pendingLeads: leadsData.filter(
+                (l) =>
+                  l.status === "pending" ||
+                  l.status === "CALL_AGAIN" ||
+                  l.status === "LATER"
+              ).length,
+              totalValue: leadsData.reduce(
+                (sum, lead) => sum + (lead.value || 0),
+                0
+              ),
+              conversionRate:
+                Math.round(
+                  (leadsData.filter(
+                    (l) =>
+                      l.status === "qualified" ||
+                      l.status === "IN_PIPELINE" ||
+                      l.status === "ATTENDED"
+                  ).length /
+                    leadsData.length) *
+                    100
+                ) || 0,
             };
             setAnalytics(calculatedAnalytics);
           }
         }
 
         // Fetch team members for team lead and admin
-        if (user.role === 'ADMIN' || user.role === 'TEAM_LEAD') {
+        if (user.role === "ADMIN" || user.role === "TEAM_LEAD") {
           try {
             const teamMembersData = await fetchTeamMembers();
             setTeamMembers(teamMembersData);
           } catch (error) {
-            console.warn('Failed to fetch team members, using mock data:', error);
+            console.warn(
+              "Failed to fetch team members, using mock data:",
+              error
+            );
             setTeamMembers(mockUsers.filter((u) => u.role === "employee"));
           }
         }
       } catch (error) {
-        console.error('Error fetching data:', error);
+        console.error("Error fetching data:", error);
         toast({
           title: "Error",
           description: "Failed to load data. Using offline mode.",
@@ -162,7 +205,7 @@ const AppContent = () => {
         description: `${lead?.name} has been approved and is now active`,
       });
     } catch (error) {
-      console.error('Error approving lead:', error);
+      console.error("Error approving lead:", error);
       toast({
         title: "Error",
         description: "Failed to approve lead. Please try again.",
@@ -183,7 +226,7 @@ const AppContent = () => {
         variant: "destructive",
       });
     } catch (error) {
-      console.error('Error rejecting lead:', error);
+      console.error("Error rejecting lead:", error);
       toast({
         title: "Error",
         description: "Failed to reject lead. Please try again.",
@@ -202,11 +245,17 @@ const AppContent = () => {
     // In a real app, this would be handled by the backend
   };
 
-  const handleAssignLeads = async (leadIds: string[], assigneeId: string, notes?: string) => {
+  const handleAssignLeads = async (
+    leadIds: string[],
+    assigneeId: string,
+    notes?: string
+  ) => {
     try {
       await assignLeads(leadIds, assigneeId, notes);
-      
-      const assignee = teamMembers.find((u) => u.id === assigneeId) || mockUsers.find((u) => u.id === assigneeId);
+
+      const assignee =
+        teamMembers.find((u) => u.id === assigneeId) ||
+        mockUsers.find((u) => u.id === assigneeId);
 
       setLeads((prev) =>
         prev.map((lead) =>
@@ -225,7 +274,7 @@ const AppContent = () => {
         description: `${leadIds.length} lead(s) assigned to ${assignee?.name}`,
       });
     } catch (error) {
-      console.error('Error assigning leads:', error);
+      console.error("Error assigning leads:", error);
       toast({
         title: "Error",
         description: "Failed to assign leads. Please try again.",
@@ -248,7 +297,10 @@ const AppContent = () => {
     });
   };
 
-  const handleUpdateLead = async (leadId: string, updatedData: Partial<Lead>) => {
+  const handleUpdateLead = async (
+    leadId: string,
+    updatedData: Partial<Lead>
+  ) => {
     // The modals now handle API calls directly, this is just for UI updates
     setLeads((prev) =>
       prev.map((lead) =>
@@ -259,18 +311,53 @@ const AppContent = () => {
     );
   };
 
+  const handleDeleteLead = async (leadId: string) => {
+    // Remove the lead from the local state
+    setLeads((prev) => prev.filter((lead) => lead.id !== leadId));
+
+    // Show success message
+    toast({
+      title: "Lead Deleted",
+      description: "The lead has been successfully deleted.",
+    });
+  };
+
   // Use fetched analytics or calculate from leads
   const calculatedAnalytics = {
     totalLeads: leads.length,
-    newLeads: leads.filter((l) => l.status === "new" || l.status === "NEW").length,
-    qualifiedLeads: leads.filter((l) => l.status === "qualified" || l.status === "IN_PIPELINE" || l.status === "ATTENDED").length,
-    contactedLeads: leads.filter((l) => l.status === "contacted" || l.status === "ALREADY_CONTACTED").length,
-    lostLeads: leads.filter((l) => l.status === "lost" || l.status === "NOT_ATTENDED" || l.status === "DO_NOT_PICKUP").length,
-    pendingLeads: leads.filter((l) => l.status === "pending" || l.status === "CALL_AGAIN" || l.status === "LATER").length,
+    newLeads: leads.filter((l) => l.status === "new" || l.status === "NEW")
+      .length,
+    qualifiedLeads: leads.filter(
+      (l) =>
+        l.status === "qualified" ||
+        l.status === "IN_PIPELINE" ||
+        l.status === "ATTENDED"
+    ).length,
+    contactedLeads: leads.filter(
+      (l) => l.status === "contacted" || l.status === "ALREADY_CONTACTED"
+    ).length,
+    lostLeads: leads.filter(
+      (l) =>
+        l.status === "lost" ||
+        l.status === "NOT_ATTENDED" ||
+        l.status === "DO_NOT_PICKUP"
+    ).length,
+    pendingLeads: leads.filter(
+      (l) =>
+        l.status === "pending" ||
+        l.status === "CALL_AGAIN" ||
+        l.status === "LATER"
+    ).length,
     totalValue: leads.reduce((sum, lead) => sum + (lead.value || 0), 0),
     conversionRate:
       Math.round(
-        (leads.filter((l) => l.status === "qualified" || l.status === "IN_PIPELINE" || l.status === "ATTENDED").length / leads.length) *
+        (leads.filter(
+          (l) =>
+            l.status === "qualified" ||
+            l.status === "IN_PIPELINE" ||
+            l.status === "ATTENDED"
+        ).length /
+          leads.length) *
           100
       ) || 0,
   };
@@ -291,21 +378,21 @@ const AppContent = () => {
   }
 
   console.log(user, isAuthenticated);
-  
+
   if (!isAuthenticated || !user) {
     return <LoginForm />;
   }
 
   // Convert user role from context to match the expected format
   const roleMapping: Record<string, "admin" | "team_lead" | "employee"> = {
-    'ADMIN': 'admin',
-    'TEAM_LEAD': 'team_lead',
-    'SUB_ADMIN': 'admin', // Treat sub_admin as admin for now
-    'EMPLOYEE': 'employee'
+    ADMIN: "admin",
+    TEAM_LEAD: "team_lead",
+    SUB_ADMIN: "admin", // Treat sub_admin as admin for now
+    EMPLOYEE: "employee",
   };
-  
-  const userRole = roleMapping[user.role] || 'employee';
-  
+
+  const userRole = roleMapping[user.role] || "employee";
+
   // Debug logging to see what roles are being received
   console.log("User role from context:", user.role);
   console.log("Converted userRole:", userRole);
@@ -347,7 +434,11 @@ const AppContent = () => {
                 onClick={handleLogout}
                 className="text-sm bg-gradient-to-r from-pink-500 to-purple-500 bg-clip-text text-transparent"
               >
-                <img src="/logout.png" alt="Logout" className="w-7 h-7 cursor-pointer hover:text-red-500 transition-colors duration-200 ease-in-out rounded-full" />
+                <img
+                  src="/logout.png"
+                  alt="Logout"
+                  className="w-7 h-7 cursor-pointer hover:text-red-500 transition-colors duration-200 ease-in-out rounded-full"
+                />
               </button>
             </div>
           </div>
@@ -360,6 +451,7 @@ const AppContent = () => {
               leads={leads}
               analytics={finalAnalytics}
               teamMembers={teamMembers}
+              currentUserId={user.id}
               onApproveLead={handleApproveLead}
               onRejectLead={handleRejectLead}
               onViewLead={handleViewLead}
@@ -368,14 +460,19 @@ const AppContent = () => {
               onCreateLead={handleCreateLead}
               onCreateEmployee={handleCreateEmployee}
               onAssignLeads={handleAssignLeads}
+              onDeleteLead={handleDeleteLead}
             />
           )}
 
           {userRole === "team_lead" && (
             <>
               <div className="mb-4 p-4 bg-yellow-100 border border-yellow-300 rounded">
-                <p className="text-sm text-yellow-800">Debug: Team Lead Dashboard Loading</p>
-                <p className="text-xs text-yellow-600">User: {user.name}, Role: {user.role}, Mapped: {userRole}</p>
+                <p className="text-sm text-yellow-800">
+                  Debug: Team Lead Dashboard Loading
+                </p>
+                <p className="text-xs text-yellow-600">
+                  User: {user.name}, Role: {user.role}, Mapped: {userRole}
+                </p>
               </div>
               <TeamLeadDashboard
                 leads={leads}
@@ -403,13 +500,19 @@ const AppContent = () => {
           )}
 
           {/* Debug section for unrecognized roles */}
-          {userRole !== "admin" && userRole !== "team_lead" && userRole !== "employee" && (
-            <div className="mb-4 p-4 bg-red-100 border border-red-300 rounded">
-              <p className="text-sm text-red-800">Debug: Unrecognized Role</p>
-              <p className="text-xs text-red-600">Original Role: {user.role}, Mapped Role: {userRole}</p>
-              <p className="text-xs text-red-600">Available mappings: {Object.keys(roleMapping).join(', ')}</p>
-            </div>
-          )}
+          {userRole !== "admin" &&
+            userRole !== "team_lead" &&
+            userRole !== "employee" && (
+              <div className="mb-4 p-4 bg-red-100 border border-red-300 rounded">
+                <p className="text-sm text-red-800">Debug: Unrecognized Role</p>
+                <p className="text-xs text-red-600">
+                  Original Role: {user.role}, Mapped Role: {userRole}
+                </p>
+                <p className="text-xs text-red-600">
+                  Available mappings: {Object.keys(roleMapping).join(", ")}
+                </p>
+              </div>
+            )}
         </main>
 
         {/* Create Lead Modal */}

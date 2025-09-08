@@ -3,7 +3,23 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import AnalyticsCards from "./AnalyticsCards";
 import LeadsChart from "./LeadsChart";
 import LeadTable from "./LeadTable";
@@ -16,7 +32,19 @@ import AssignLeadModal, { TeamMember } from "./AssignLeadModal";
 import StatusBadge, { LeadStatus } from "./StatusBadge";
 import LeadTimeline from "./LeadTimeline";
 import { Lead } from "./LeadCard";
-import { CheckCircle, XCircle, Clock, Users, AlertTriangle, Plus, UserPlus, Settings, Eye, Edit } from "lucide-react";
+import { deleteLead } from "@/services/leadsService";
+import {
+  CheckCircle,
+  XCircle,
+  Clock,
+  Users,
+  AlertTriangle,
+  Plus,
+  UserPlus,
+  Settings,
+  Eye,
+  Edit,
+} from "lucide-react";
 
 // Define AnalyticsData type
 interface AnalyticsData {
@@ -26,7 +54,7 @@ interface AnalyticsData {
   lostLeads: number;
   contactedLeads: number;
   pendingLeads: number;
-  totalValue: number; 
+  totalValue: number;
   conversionRate: number;
 }
 
@@ -42,52 +70,66 @@ interface AdminDashboardProps {
   onUpdateLead?: (leadId: string, updatedData: Partial<Lead>) => Promise<void>;
   onCreateLead?: (leadData: PrismaLead) => Promise<void>;
   onCreateEmployee?: (employeeData: unknown) => void;
-  onAssignLeads?: (leadIds: string[], assigneeId: string, notes?: string) => Promise<void>;
+  onAssignLeads?: (
+    leadIds: string[],
+    assigneeId: string,
+    notes?: string
+  ) => Promise<void>;
+  onDeleteLead?: (leadId: string) => void;
 }
 
-const AdminDashboard = ({ 
-  leads, 
+const AdminDashboard = ({
+  leads,
   analytics,
   teamMembers,
   currentUserId,
-  onApproveLead, 
-  onRejectLead, 
-  onViewLead, 
+  onApproveLead,
+  onRejectLead,
+  onViewLead,
   onEditLead,
   onUpdateLead,
   onCreateLead,
   onCreateEmployee,
-  onAssignLeads 
+  onAssignLeads,
+  onDeleteLead,
 }: AdminDashboardProps) => {
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
   const [assigneeId, setAssigneeId] = useState<string>("");
-  
+
   // Modal states
-  const [selectedLeadForDetails, setSelectedLeadForDetails] = useState<Lead | null>(null);
-  const [selectedLeadForEdit, setSelectedLeadForEdit] = useState<Lead | null>(null);
+  const [selectedLeadForDetails, setSelectedLeadForDetails] =
+    useState<Lead | null>(null);
+  const [selectedLeadForEdit, setSelectedLeadForEdit] = useState<Lead | null>(
+    null
+  );
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [showCreateLeadModal, setShowCreateLeadModal] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [leadToDelete, setLeadToDelete] = useState<Lead | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const pendingLeads = leads.filter(lead => lead.status === 'pending');
+  const pendingLeads = leads.filter((lead) => lead.status === "pending");
   const recentActivity = leads
-    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .sort(
+      (a, b) =>
+        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+    )
     .slice(0, 5);
 
   const statusData = [
-    { status: 'not_connected_yet', count: 21 },
-    { status: 'dnp', count: 59 },
-    { status: 'call_again_later', count: 95 },
-    { status: 'not_attended', count: 111 },
-    { status: 'in_pipeline', count: 1 },
-    { status: 'promised_to_pay', count: 1 },
-    { status: 'closed', count: 13 },
-    { status: 'invalid_details_junk', count: 12 },
-    { status: 'closed_not_interested', count: 97 },
+    { status: "not_connected_yet", count: 21 },
+    { status: "dnp", count: 59 },
+    { status: "call_again_later", count: 95 },
+    { status: "not_attended", count: 111 },
+    { status: "in_pipeline", count: 1 },
+    { status: "promised_to_pay", count: 1 },
+    { status: "closed", count: 13 },
+    { status: "invalid_details_junk", count: 12 },
+    { status: "closed_not_interested", count: 97 },
   ];
 
   const handleBulkApprove = () => {
-    selectedLeads.forEach(leadId => {
+    selectedLeads.forEach((leadId) => {
       onApproveLead?.(leadId);
     });
     setSelectedLeads([]);
@@ -99,7 +141,11 @@ const AdminDashboard = ({
     }
   };
 
-  const handleAssignLeads = async (leadIds: string[], assigneeId: string, notes?: string) => {
+  const handleAssignLeads = async (
+    leadIds: string[],
+    assigneeId: string,
+    notes?: string
+  ) => {
     setIsSubmitting(true);
     try {
       await onAssignLeads?.(leadIds, assigneeId, notes);
@@ -123,7 +169,10 @@ const AdminDashboard = ({
     onEditLead?.(lead);
   };
 
-  const handleUpdateLead = async (leadId: string, updatedData: Partial<Lead>) => {
+  const handleUpdateLead = async (
+    leadId: string,
+    updatedData: Partial<Lead>
+  ) => {
     setIsSubmitting(true);
     try {
       await onUpdateLead?.(leadId, updatedData);
@@ -141,9 +190,9 @@ const AdminDashboard = ({
       // Convert PrismaLead to include a combined name field for compatibility
       const leadWithName = {
         ...leadData,
-        name: `${leadData.firstName} ${leadData.lastName}`.trim()
+        name: `${leadData.firstName} ${leadData.lastName}`.trim(),
       };
-      
+
       await onCreateLead?.(leadWithName);
       setShowCreateLeadModal(false);
     } catch (error) {
@@ -154,12 +203,44 @@ const AdminDashboard = ({
     }
   };
 
+  const handleDeleteLead = (lead: Lead) => {
+    setLeadToDelete(lead);
+    setShowDeleteDialog(true);
+  };
+
+  const confirmDeleteLead = async () => {
+    if (!currentUserId || !leadToDelete) {
+      console.error("Current user ID or lead to delete is missing");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await deleteLead(leadToDelete.id, currentUserId);
+      // Call the parent's delete handler to update the UI
+      onDeleteLead?.(leadToDelete.id);
+      console.log("Lead deleted successfully");
+      setShowDeleteDialog(false);
+      setLeadToDelete(null);
+    } catch (error) {
+      console.error("Error deleting lead:", error);
+      alert("Failed to delete lead. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const cancelDeleteLead = () => {
+    setShowDeleteDialog(false);
+    setLeadToDelete(null);
+  };
+
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
+    return new Date(dateString).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     });
   };
 
@@ -168,15 +249,19 @@ const AdminDashboard = ({
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Admin Dashboard</h1>
-          <p className="text-muted-foreground">Manage leads, approve requests, and monitor performance</p>
+          <h1 className="text-3xl font-bold text-foreground">
+            Admin Dashboard
+          </h1>
+          <p className="text-muted-foreground">
+            Manage leads, approve requests, and monitor performance
+          </p>
         </div>
         <div className="flex items-center space-x-3">
           <Badge variant="outline" className="px-3 py-1">
             <Clock className="h-4 w-4 mr-2" />
             {pendingLeads.length} Pending Approval
           </Badge>
-          <Button 
+          <Button
             onClick={() => setShowCreateLeadModal(true)}
             className="gradient-primary text-white"
           >
@@ -188,7 +273,20 @@ const AdminDashboard = ({
       </div>
 
       {/* Analytics Cards */}
-      <AnalyticsCards data={analytics || { totalLeads: 0, newLeads: 0, qualifiedLeads: 0, lostLeads: 0, contactedLeads: 0, pendingLeads: 0, totalValue: 0, conversionRate: 0 }} />
+      <AnalyticsCards
+        data={
+          analytics || {
+            totalLeads: 0,
+            newLeads: 0,
+            qualifiedLeads: 0,
+            lostLeads: 0,
+            contactedLeads: 0,
+            pendingLeads: 0,
+            totalValue: 0,
+            conversionRate: 0,
+          }
+        }
+      />
 
       {/* Main Content Tabs */}
       <Tabs defaultValue="overview" className="space-y-6">
@@ -207,24 +305,24 @@ const AdminDashboard = ({
 
         <TabsContent value="overview" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <LeadsChart 
+            <LeadsChart
               statusData={[
-                { status: 'not_connected_yet', count: 21 },
-                { status: 'dnp', count: 59 },
-                { status: 'call_again_later', count: 95 },
-                { status: 'not_attended', count: 111 },
-                { status: 'in_pipeline', count: 1 },
-                { status: 'promised_to_pay', count: 1 },
-                { status: 'closed', count: 13 },
-                { status: 'invalid_details_junk', count: 12 },
-                { status: 'closed_not_interested', count: 97 },
-              ]} 
+                { status: "not_connected_yet", count: 21 },
+                { status: "dnp", count: 59 },
+                { status: "call_again_later", count: 95 },
+                { status: "not_attended", count: 111 },
+                { status: "in_pipeline", count: 1 },
+                { status: "promised_to_pay", count: 1 },
+                { status: "closed", count: 13 },
+                { status: "invalid_details_junk", count: 12 },
+                { status: "closed_not_interested", count: 97 },
+              ]}
             />
-            <LeadTimeline 
+            <LeadTimeline
               leads={leads}
               refreshLeads={async () => {
                 // This would be passed from parent component
-                console.log('Refreshing leads...');
+                console.log("Refreshing leads...");
               }}
               maxEvents={20}
             />
@@ -246,7 +344,11 @@ const AdminDashboard = ({
                 </div>
                 {selectedLeads.length > 0 && (
                   <div className="flex space-x-2">
-                    <Button size="sm" variant="outline" onClick={handleBulkApprove}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={handleBulkApprove}
+                    >
                       <CheckCircle className="h-4 w-4 mr-2" />
                       Approve Selected
                     </Button>
@@ -258,7 +360,10 @@ const AdminDashboard = ({
               {pendingLeads.length > 0 ? (
                 <div className="space-y-4">
                   {pendingLeads.map((lead) => (
-                    <div key={lead.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/30 transition-colors">
+                    <div
+                      key={lead.id}
+                      className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/30 transition-colors"
+                    >
                       <div className="flex items-center space-x-4">
                         <input
                           type="checkbox"
@@ -267,31 +372,36 @@ const AdminDashboard = ({
                             if (e.target.checked) {
                               setSelectedLeads([...selectedLeads, lead.id]);
                             } else {
-                              setSelectedLeads(selectedLeads.filter(id => id !== lead.id));
+                              setSelectedLeads(
+                                selectedLeads.filter((id) => id !== lead.id)
+                              );
                             }
                           }}
                           className="rounded"
                         />
                         <div>
                           <div className="font-medium">{lead.name}</div>
-                          <div className="text-sm text-muted-foreground">{lead.email} • {lead.company}</div>
+                          <div className="text-sm text-muted-foreground">
+                            {lead.email} • {lead.company}
+                          </div>
                           <div className="text-xs text-muted-foreground mt-1">
                             Created {formatDate(lead.createdAt)}
-                            {lead.value && ` • Est. Value: $${lead.value.toLocaleString()}`}
+                            {lead.value &&
+                              ` • Est. Value: $${lead.value.toLocaleString()}`}
                           </div>
                         </div>
                       </div>
                       <div className="flex items-center space-x-2">
-                        <Button 
-                          size="sm" 
-                          variant="outline" 
+                        <Button
+                          size="sm"
+                          variant="outline"
                           onClick={() => onRejectLead?.(lead.id)}
                         >
                           <XCircle className="h-4 w-4 mr-1" />
                           Reject
                         </Button>
-                        <Button 
-                          size="sm" 
+                        <Button
+                          size="sm"
                           className="bg-success text-success-foreground hover:bg-success/90"
                           onClick={() => onApproveLead?.(lead.id)}
                         >
@@ -305,7 +415,9 @@ const AdminDashboard = ({
               ) : (
                 <div className="text-center py-12">
                   <CheckCircle className="h-12 w-12 text-success mx-auto mb-4" />
-                  <p className="text-muted-foreground">No leads pending approval</p>
+                  <p className="text-muted-foreground">
+                    No leads pending approval
+                  </p>
                 </div>
               )}
             </CardContent>
@@ -326,7 +438,7 @@ const AdminDashboard = ({
                   </p>
                 </div>
                 {!selectedLeads.length && (
-                  <Button 
+                  <Button
                     onClick={() => setShowCreateLeadModal(true)}
                     className="gradient-primary text-white"
                     size="sm"
@@ -346,10 +458,11 @@ const AdminDashboard = ({
               </div>
             </CardHeader>
             <CardContent>
-              <LeadTable 
+              <LeadTable
                 leads={leads}
                 onViewDetails={handleViewLead}
                 onEdit={handleEditLead}
+                onDelete={handleDeleteLead}
                 showBulkActions={true}
                 userRole="admin"
                 selectedLeads={selectedLeads}
@@ -358,7 +471,6 @@ const AdminDashboard = ({
             </CardContent>
           </Card>
         </TabsContent>
-
       </Tabs>
 
       {/* Modals */}
@@ -388,7 +500,9 @@ const AdminDashboard = ({
       />
 
       <AssignLeadModal
-        leads={selectedLeads.map(id => leads.find(lead => lead.id === id)).filter((lead): lead is Lead => Boolean(lead))}
+        leads={selectedLeads
+          .map((id) => leads.find((lead) => lead.id === id))
+          .filter((lead): lead is Lead => Boolean(lead))}
         teamMembers={teamMembers}
         isOpen={showAssignModal}
         onClose={() => setShowAssignModal(false)}
@@ -396,6 +510,38 @@ const AdminDashboard = ({
         userRole="admin"
         isSubmitting={isSubmitting}
       />
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Lead</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete the lead{" "}
+              <span className="font-semibold text-foreground">
+                "{leadToDelete?.name}"
+              </span>
+              ? This action cannot be undone and will permanently remove the
+              lead from the system.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              onClick={cancelDeleteLead}
+              disabled={isSubmitting}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteLead}
+              disabled={isSubmitting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isSubmitting ? "Deleting..." : "Delete Lead"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
