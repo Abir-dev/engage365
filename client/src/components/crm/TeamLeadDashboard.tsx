@@ -64,7 +64,7 @@ const TeamLeadDashboard = ({
   });
   const myLeads = leads.filter(lead => {
     const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
-    return ownerName === currentUser?.name;
+    return ownerName !== null;
   });
 
   const teamStats = {
