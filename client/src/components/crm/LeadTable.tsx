@@ -86,7 +86,7 @@ const LeadTable = ({
         ).includes(searchTerm.toLowerCase()) ||
         (
           lead.emailId?.toLowerCase() ||
-          lead.email?.toLowerCase() ||
+          // lead.email?.toLowerCase() ||
           ""
         ).includes(searchTerm.toLowerCase()) ||
         (
@@ -272,7 +272,7 @@ const LeadTable = ({
                   </div>
                 </TableCell>
                 <TableCell className="font-medium">
-                  {lead.emailId || lead.email || "—"}
+                  {lead.emailId  || "—"}
                 </TableCell>
                 <TableCell className="font-medium">
                   {lead.contactNumber || lead.phone || "—"}

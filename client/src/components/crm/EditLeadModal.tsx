@@ -135,7 +135,7 @@ const EditLeadModal = ({
         // Legacy fields for backward compatibility
         firstName,
         lastName,
-        email: lead.emailId || (lead as any).email || "",
+        email: lead.emailId  || "",
         phone: lead.contactNumber || (lead as any).phone || "",
         company: (lead as any).company || "",
         source: (lead as any).source || "Website Form",
