@@ -185,7 +185,7 @@ export const fetchAnalytics = async (userId: string): Promise<AnalyticsData> => 
 // Fetch team members
 export const fetchTeamMembers = async (): Promise<TeamMember[]> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/users`, {
+    const response = await fetch(`${API_BASE_URL}/users/team-members`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
@@ -198,7 +198,7 @@ export const fetchTeamMembers = async (): Promise<TeamMember[]> => {
     }
 
     const data = await response.json();
-    return data.users || data;
+    return data || [];
   } catch (error) {
     console.error('Error fetching team members:', error);
     throw error;
@@ -271,13 +271,20 @@ export const updateLead = async (leadId: string, updatedData: Partial<Lead>, use
     if (userId) {
       url += `?userId=${encodeURIComponent(userId)}`;
     }
+    
+    // Include the current user's ID in the leadModifiedBy field
+    const dataToSend = {
+      ...updatedData,
+      leadModifiedBy: userId
+    };
+    
     const response = await fetch(url, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${localStorage.getItem('token')}`,
       },
-      body: JSON.stringify(updatedData),
+      body: JSON.stringify(dataToSend),
     });
 
     if (!response.ok) {
