@@ -1,33 +1,10 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import StatusBadge, { LeadStatus, PrismaLeadStatus } from "./StatusBadge";
-import { Building2, Phone, Mail, User, Calendar, MoreHorizontal } from "lucide-react";
+import { Phone, Mail, User, Calendar, MoreHorizontal, Tag } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-
-export interface Lead {
-  id: string;
-  name?: string;
-  firstName?: string;
-  lastName?: string;
-  email: string;
-  phone: string;
-  company: string;
-  status: LeadStatus | PrismaLeadStatus;
-  owner?: {
-    id: string;
-    username: string;
-    email: string;
-    role: string;
-  };
-  createdAt: string;
-  updatedAt: string;
-  source: string;
-  value?: number;
-  notes?: string;
-  priority?: 'low' | 'medium' | 'high';
-}
+import { Lead } from "@/services/leadsService";
 
 interface LeadCardProps {
   lead: Lead;
@@ -43,8 +20,8 @@ const LeadCard = ({ lead, onEdit, onViewDetails, onStatusChange, showActions = t
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
   };
 
-  const getFullName = (lead: Lead) => {
-    return lead.name || `${lead.firstName || ''} ${lead.lastName || ''}`.trim();
+  const getDisplayName = (lead: Lead) => {
+    return lead.customerName || lead.name || `${lead.firstName || ''} ${lead.lastName || ''}`.trim();
   };
 
   const formatDate = (dateString: string) => {
@@ -67,20 +44,15 @@ const LeadCard = ({ lead, onEdit, onViewDetails, onStatusChange, showActions = t
         <div className="flex items-start space-x-3">
           <Avatar className="h-12 w-12">
             <AvatarFallback className="bg-primary text-primary-foreground font-semibold">
-              {getInitials(getFullName(lead))}
+              {getInitials(getDisplayName(lead))}
             </AvatarFallback>
           </Avatar>
           <div className="space-y-1">
             <h3 className="font-semibold text-lg text-foreground leading-none">
-              {getFullName(lead)}
+              {getDisplayName(lead)}
             </h3>
             <div className="flex items-center space-x-2">
-              <StatusBadge status={lead.status} />
-              {lead.priority && (
-                <Badge className={`text-xs ${priorityColors[lead.priority]}`}>
-                  {lead.priority}
-                </Badge>
-              )}
+              <StatusBadge status={(lead.currentStatus as any) || (lead.status as any)} />
             </div>
           </div>
         </div>
@@ -98,7 +70,7 @@ const LeadCard = ({ lead, onEdit, onViewDetails, onStatusChange, showActions = t
                 View Details
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => onEdit?.(lead)}>
-                <Building2 className="mr-2 h-4 w-4" />
+                <User className="mr-2 h-4 w-4" />
                 Edit Lead
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -109,31 +81,20 @@ const LeadCard = ({ lead, onEdit, onViewDetails, onStatusChange, showActions = t
       <CardContent className="space-y-4">
         <div className="grid grid-cols-1 gap-3">
           <div className="flex items-center space-x-2 text-sm text-muted-foreground">
-            <Building2 className="h-4 w-4" />
-            <span>{lead.company}</span>
-          </div>
-          
-          <div className="flex items-center space-x-2 text-sm text-muted-foreground">
             <Mail className="h-4 w-4" />
-            <span>{lead.email}</span>
+            <span>{lead.emailId || '—'}</span>
           </div>
-          
           <div className="flex items-center space-x-2 text-sm text-muted-foreground">
             <Phone className="h-4 w-4" />
-            <span>{lead.phone}</span>
+            <span>{lead.contactNumber || '—'}</span>
           </div>
-        </div>
-
-        {lead.value && (
-          <div className="pt-2 border-t border-border">
-            <div className="flex justify-between items-center">
-              <span className="text-sm text-muted-foreground">Est. Value</span>
-              <span className="font-semibold text-success">
-                ${lead.value.toLocaleString()}
-              </span>
+          {lead.productOfInterest && (
+            <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+              <Tag className="h-4 w-4" />
+              <span>{lead.productOfInterest}</span>
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         <div className="flex items-center justify-between pt-2 border-t border-border text-xs text-muted-foreground">
           <div className="flex items-center space-x-1">
@@ -141,7 +102,7 @@ const LeadCard = ({ lead, onEdit, onViewDetails, onStatusChange, showActions = t
             <span>Created {formatDate(lead.createdAt)}</span>
           </div>
           {lead.owner && (
-            <span>Owned by {typeof lead.owner === 'string' ? lead.owner : lead.owner.username}</span>
+            <span>Owned by {typeof lead.owner === 'string' ? lead.owner : (lead.owner as any).username}</span>
           )}
         </div>
 

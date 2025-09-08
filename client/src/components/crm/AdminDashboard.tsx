@@ -380,14 +380,14 @@ const AdminDashboard = ({
                           className="rounded"
                         />
                         <div>
-                          <div className="font-medium">{lead.name}</div>
+                          <div className="font-medium">{lead.customerName || lead.name}</div>
                           <div className="text-sm text-muted-foreground">
-                            {lead.email} • {lead.company}
+                            {lead.emailId || '—'} • {lead.leadType || '—'}
                           </div>
                           <div className="text-xs text-muted-foreground mt-1">
                             Created {formatDate(lead.createdAt)}
-                            {lead.value &&
-                              ` • Est. Value: $${lead.value.toLocaleString()}`}
+                            {lead.followUpDate ?
+                              ` • Follow-up: ${formatDate(lead.followUpDate)}` : ''}
                           </div>
                         </div>
                       </div>
