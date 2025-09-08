@@ -6,7 +6,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Lead as LeadCardType } from "./LeadCard";
 import { Lead } from "@/services/leadsService";
 import { Edit, Building2, User, Mail, Phone, AlertCircle } from "lucide-react";
 import { LeadStatus, PrismaLeadStatus } from "./StatusBadge";
@@ -33,11 +32,12 @@ const reverseStatusMapping: Record<PrismaLeadStatus, LeadStatus> = {
   'ATTENDED': 'contacted',
   'DO_NOT_PICKUP': 'lost',
   'PROMISED_TO_PAY': 'qualified',
-  'CLOSED': 'qualified'
+  'CLOSED': 'qualified',
+  'FRESH_LEAD': 'new' // Map FRESH_LEAD to 'new' for backward compatibility
 };
 
 interface EditLeadModalProps {
-  lead: LeadCardType | null;
+  lead: Lead | null;
   isOpen: boolean;
   onClose: () => void;
   onUpdateLead: (leadId: string, updatedData: Partial<Lead>) => Promise<void>;
@@ -55,6 +55,28 @@ const EditLeadModal = ({
 }: EditLeadModalProps) => {
   const { user } = useUser();
   const [formData, setFormData] = useState({
+    // Lead ID and Lead Modified section
+    // leadId: "",
+    date: new Date().toISOString().split('T')[0],
+    leadType: "Direct Lead",
+    
+    // LEAD SQUARE section
+    customerName: "",
+    contactNumber: "",
+    alternativeNo: "",
+    emailId: "",
+    education: "",
+    passOutYear: "",
+    
+    // BRAND section
+    productOfInterest: "",
+    
+    // STATUS section
+    followUpDate: "",
+    currentStatus: "FRESH_LEAD" as const,
+    remarks: "",
+    
+    // Legacy fields for backward compatibility
     firstName: "",
     lastName: "",
     email: "",
@@ -71,21 +93,37 @@ const EditLeadModal = ({
   // Populate form when lead changes
   useEffect(() => {
     if (lead) {
-      // Split name into firstName and lastName
-      const nameParts = (lead.name || "").split(" ");
+      // Split name into firstName and lastName for legacy compatibility
+      const nameParts = (lead.customerName || (lead as any).name || "").split(" ");
       const firstName = nameParts[0] || "";
       const lastName = nameParts.slice(1).join(" ") || "";
       
       setFormData({
+        // New schema fields
+        // leadId: lead.leadId || "",
+        date: lead.date ? new Date(lead.date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+        leadType: lead.leadType || "Direct Lead",
+        customerName: lead.customerName || "",
+        contactNumber: lead.contactNumber || "",
+        alternativeNo: lead.alternativeNo || "",
+        emailId: lead.emailId || "",
+        education: lead.education || "",
+        passOutYear: lead.passOutYear || "",
+        productOfInterest: lead.productOfInterest || "",
+        followUpDate: lead.followUpDate ? new Date(lead.followUpDate).toISOString().split('T')[0] : "",
+        currentStatus: (lead.currentStatus as any) || "FRESH_LEAD",
+        remarks: lead.remarks || "",
+        
+        // Legacy fields for backward compatibility
         firstName,
         lastName,
-        email: lead.email || "",
-        phone: lead.phone || "",
-        company: lead.company || "",
-        source: lead.source || "Website Form",
-        status: reverseStatusMapping[lead.status as PrismaLeadStatus] || "new",
-        notes: lead.notes || "",
-        owner: typeof lead.owner === 'string' ? lead.owner : lead.owner?.username || ""
+        email: lead.emailId || (lead as any).email || "",
+        phone: lead.contactNumber || (lead as any).phone || "",
+        company: (lead as any).company || "",
+        source: (lead as any).source || "Website Form",
+        status: reverseStatusMapping[(lead as any).status as PrismaLeadStatus] || "new",
+        notes: (lead as any).notes || "",
+        owner: typeof lead.owner === 'string' ? lead.owner : (lead.owner as any)?.username || ""
       });
     }
   }, [lead]);
@@ -96,6 +134,22 @@ const EditLeadModal = ({
 
     try {
       const updatedData = {
+        // New schema fields
+        // leadId: formData.leadId,
+        date: formData.date,
+        leadType: formData.leadType,
+        customerName: formData.customerName,
+        contactNumber: formData.contactNumber,
+        alternativeNo: formData.alternativeNo,
+        emailId: formData.emailId,
+        education: formData.education,
+        passOutYear: formData.passOutYear,
+        productOfInterest: formData.productOfInterest,
+        followUpDate: formData.followUpDate,
+        currentStatus: formData.currentStatus,
+        remarks: formData.remarks,
+        
+        // Legacy fields for backward compatibility
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,
@@ -114,7 +168,7 @@ const EditLeadModal = ({
 
       toast({
         title: "Lead Updated",
-        description: `${formData.firstName} ${formData.lastName} has been updated successfully`,
+        description: `${formData.customerName || formData.firstName} ${formData.lastName} has been updated successfully`,
       });
 
       onClose();
@@ -150,7 +204,7 @@ const EditLeadModal = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[600px] bg-card">
+      <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto bg-card">
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold flex items-center">
             <Edit className="h-5 w-5 mr-2 text-primary" />
@@ -161,153 +215,210 @@ const EditLeadModal = ({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Personal Information */}
-          <div className="space-y-4">
-            <h3 className="text-lg font-medium text-foreground">Contact Information</h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="firstName">First Name *</Label>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* LEAD SQUARE Section - Compact Layout */}
+          <div className="space-y-3">
+            <h3 className="text-lg font-medium text-foreground">LEAD SQUARE</h3>
+            
+            {/* First Row: Date, Lead Type, Customer Name */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="date" className="text-sm">Date *</Label>
+                <Input
+                  id="date"
+                  type="date"
+                  value={formData.date}
+                  onChange={(e) => handleChange('date', e.target.value)}
+                  className="h-9"
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="leadType" className="text-sm">Lead Type *</Label>
+                <Select value={formData.leadType} onValueChange={(value) => handleChange('leadType', value)}>
+                  <SelectTrigger className="h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Direct Lead">Direct Lead</SelectItem>
+                    <SelectItem value="B2C - Student">B2C - Student</SelectItem>
+                    <SelectItem value="B2B - Corporate">B2B - Corporate</SelectItem>
+                    <SelectItem value="Referral">Referral</SelectItem>
+                    <SelectItem value="Website">Website</SelectItem>
+                    <SelectItem value="Social Media">Social Media</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="customerName" className="text-sm">Customer Name *</Label>
                 <div className="relative">
-                  <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <User className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
-                    id="firstName"
-                    value={formData.firstName}
-                    onChange={(e) => handleChange('firstName', e.target.value)}
-                    placeholder="John"
-                    className="pl-10"
+                    id="customerName"
+                    value={formData.customerName}
+                    onChange={(e) => handleChange('customerName', e.target.value)}
+                    placeholder="Kran Kumar"
+                    className="pl-10 h-9"
                     required
                   />
                 </div>
               </div>
+            </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="lastName">Last Name *</Label>
+            {/* Second Row: Contact Numbers and Email */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="contactNumber" className="text-sm">Contact Number *</Label>
                 <div className="relative">
-                  <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Phone className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
-                    id="lastName"
-                    value={formData.lastName}
-                    onChange={(e) => handleChange('lastName', e.target.value)}
-                    placeholder="Doe"
-                    className="pl-10"
+                    id="contactNumber"
+                    value={formData.contactNumber}
+                    onChange={(e) => handleChange('contactNumber', e.target.value)}
+                    placeholder="6291491726"
+                    className="pl-10 h-9"
                     required
                   />
                 </div>
               </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="email">Email Address *</Label>
+              <div className="space-y-1">
+                <Label htmlFor="alternativeNo" className="text-sm">Alternative No.</Label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Phone className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
-                    id="email"
+                    id="alternativeNo"
+                    value={formData.alternativeNo}
+                    onChange={(e) => handleChange('alternativeNo', e.target.value)}
+                    placeholder="6291491726"
+                    className="pl-10 h-9"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="emailId" className="text-sm">Email ID *</Label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    id="emailId"
                     type="email"
-                    value={formData.email}
-                    onChange={(e) => handleChange('email', e.target.value)}
-                    placeholder="john@company.com"
-                    className="pl-10"
+                    value={formData.emailId}
+                    onChange={(e) => handleChange('emailId', e.target.value)}
+                    placeholder="krankumar123@gmail.com"
+                    className="pl-10 h-9"
                     required
                   />
                 </div>
               </div>
+            </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="phone">Phone Number</Label>
-                <div className="relative">
-                  <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="phone"
-                    value={formData.phone}
-                    onChange={(e) => handleChange('phone', e.target.value)}
-                    placeholder="+1 (555) 123-4567"
-                    className="pl-10"
-                  />
-                </div>
+            {/* Third Row: Education and Pass Out Year */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="education" className="text-sm">Education</Label>
+                <Input
+                  id="education"
+                  value={formData.education}
+                  onChange={(e) => handleChange('education', e.target.value)}
+                  placeholder="Bachelor's Degree"
+                  className="h-9"
+                />
               </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="company">Company *</Label>
-                <div className="relative">
-                  <Building2 className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    id="company"
-                    value={formData.company}
-                    onChange={(e) => handleChange('company', e.target.value)}
-                    placeholder="Acme Corporation"
-                    className="pl-10"
-                    required
-                  />
-                </div>
+              <div className="space-y-1">
+                <Label htmlFor="passOutYear" className="text-sm">Pass Out Year</Label>
+                <Input
+                  id="passOutYear"
+                  value={formData.passOutYear}
+                  onChange={(e) => handleChange('passOutYear', e.target.value)}
+                  placeholder="2023"
+                  className="h-9"
+                />
               </div>
             </div>
           </div>
 
-          {/* Lead Details */}
-          <div className="space-y-4">
-            <h3 className="text-lg font-medium text-foreground">Lead Details</h3>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="source">Source</Label>
-                <Select value={formData.source} onValueChange={(value) => handleChange('source', value)}>
-                  <SelectTrigger>
-                    <SelectValue />
+          {/* BRAND & STATUS Section - Combined for compactness */}
+          <div className="space-y-3">
+            <h3 className="text-lg font-medium text-foreground">BRAND & STATUS</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="productOfInterest" className="text-sm">Product of Interest *</Label>
+                <Select value={formData.productOfInterest} onValueChange={(value) => handleChange('productOfInterest', value)}>
+                  <SelectTrigger className="h-9">
+                    <SelectValue placeholder="Select product" />
                   </SelectTrigger>
                   <SelectContent>
-                    {sources.map((source) => (
-                      <SelectItem key={source} value={source}>
-                        {source}
-                      </SelectItem>
-                    ))}
+                    <SelectItem value="Launchpad">Launchpad</SelectItem>
+                    <SelectItem value="Data Science">Data Science</SelectItem>
+                    <SelectItem value="Web Development">Web Development</SelectItem>
+                    <SelectItem value="Mobile Development">Mobile Development</SelectItem>
+                    <SelectItem value="AI/ML">AI/ML</SelectItem>
+                    <SelectItem value="Cloud Computing">Cloud Computing</SelectItem>
+                    <SelectItem value="Cybersecurity">Cybersecurity</SelectItem>
+                    <SelectItem value="Other">Other</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="status">Status</Label>
-                <Select value={formData.status} onValueChange={(value: LeadStatus) => handleChange('status', value)}>
-                  <SelectTrigger>
+              <div className="space-y-1">
+                <Label htmlFor="currentStatus" className="text-sm">Current Status *</Label>
+                <Select value={formData.currentStatus} onValueChange={(value) => handleChange('currentStatus', value)}>
+                  <SelectTrigger className="h-9">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="new">New</SelectItem>
-                    <SelectItem value="contacted">Contacted</SelectItem>
-                    <SelectItem value="qualified">Qualified</SelectItem>
-                    <SelectItem value="lost">Lost</SelectItem>
-                    <SelectItem value="pending">Pending Approval</SelectItem>
+                    <SelectItem value="FRESH_LEAD">Fresh Lead</SelectItem>
+                    <SelectItem value="NEW">New</SelectItem>
+                    <SelectItem value="CALL_AGAIN">Call Again</SelectItem>
+                    <SelectItem value="LATER">Later</SelectItem>
+                    <SelectItem value="NOT_ATTENDED">Not Attended</SelectItem>
+                    <SelectItem value="ALREADY_CONTACTED">Already Contacted</SelectItem>
+                    <SelectItem value="ATTENDED">Attended</SelectItem>
+                    <SelectItem value="IN_PIPELINE">In Pipeline</SelectItem>
+                    <SelectItem value="DO_NOT_PICKUP">Do Not Pickup</SelectItem>
+                    <SelectItem value="PROMISED_TO_PAY">Promised to Pay</SelectItem>
+                    <SelectItem value="CLOSED">Closed</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-
+              <div className="space-y-1">
+                <Label htmlFor="followUpDate" className="text-sm">Follow-up Date</Label>
+                <Input
+                  id="followUpDate"
+                  type="date"
+                  value={formData.followUpDate}
+                  onChange={(e) => handleChange('followUpDate', e.target.value)}
+                  className="h-9"
+                />
+              </div>
             </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="notes">Notes</Label>
+            
+            {/* Remarks row */}
+            <div className="space-y-1">
+              <Label htmlFor="remarks" className="text-sm">Remarks</Label>
               <Textarea
-                id="notes"
-                value={formData.notes}
-                onChange={(e) => handleChange('notes', e.target.value)}
-                placeholder="Additional information about this lead..."
-                rows={3}
+                id="remarks"
+                value={formData.remarks}
+                onChange={(e) => handleChange('remarks', e.target.value)}
+                placeholder="Additional notes about this lead..."
+                rows={2}
+                className="resize-none"
               />
             </div>
           </div>
 
           {/* Form Actions */}
-          <div className="flex justify-end space-x-3 pt-6 border-t">
+          <div className="flex justify-end space-x-3 pt-4 border-t">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
+              className="h-9"
             >
               Cancel
             </Button>
             <Button
               type="submit"
               disabled={isSubmittingState}
-              className="gradient-primary text-white"
+              className="gradient-primary text-white h-9"
             >
               {isSubmittingState ? "Updating..." : "Update Lead"}
             </Button>

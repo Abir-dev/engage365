@@ -50,7 +50,7 @@ model Leads {
   leadId           String?      @unique // "Lead ID" column (Workshop_27/07)
   date             DateTime?    // "Date" column (06-27-2025)
   leadModifiedBy   String?      @db.Uuid // "Lead Modified By" - foreign key
-  leadType         LeadType?    // "Lead Type" column (Direct Lead, etc.)
+  leadType         String?    // "Lead Type" column (Direct Lead, etc.)
   customerName     String?      // "Customer Name" column (Kran Kumar)
   contactNumber    String?      // "Contact Number" column (6291491726)
   alternativeNo    String?      // "Alternative No." column (6291491726)
@@ -117,16 +117,7 @@ model CallReview {
   reviewedBy       User?            @relation("ReviewedBy", fields: [reviewedById], references: [id], onDelete: Cascade)
 }
 
-// New enum for Lead Type
-enum LeadType {
-  DIRECT_LEAD
-  REFERRAL_LEAD
-  WEBSITE_LEAD
-  SOCIAL_MEDIA_LEAD
-  COLD_CALL
-  B2C_STUDENT
-  // Add more as needed
-}
+
 
 enum CallType {
   INCOMING

@@ -5,20 +5,59 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api'
 
 export interface Lead {
   id: string;
+  
+  // New schema fields
+  leadId?: string;
+  date?: string;
+  leadModifiedBy?: string;
+  leadType?: string;
+  customerName?: string;
+  contactNumber?: string;
+  alternativeNo?: string;
+  emailId?: string;
+  education?: string;
+  passOutYear?: string;
+  productOfInterest?: string;
+  followUpDate?: string;
+  currentStatus?: LeadStatus | PrismaLeadStatus;
+  remarks?: string;
+  
+  // Legacy fields for backward compatibility
   name?: string;
   firstName?: string;
   lastName?: string;
-  email: string;
-  phone: string;
-  company: string;
-  status: LeadStatus | PrismaLeadStatus;
-  createdAt: string;
-  updatedAt: string;
-  source: string;
+  email?: string;
+  phone?: string;
+  company?: string;
+  status?: LeadStatus | PrismaLeadStatus;
+  source?: string;
   value?: number;
   priority?: 'low' | 'medium' | 'high';
   notes?: string;
-  owner?: string;
+  owner?: string | {
+    id: string;
+    username: string;
+    email: string;
+    role: string;
+  };
+  
+  // User relationships
+  createdBy?: {
+    id: string;
+    username: string;
+    email: string;
+    role: string;
+  };
+  modifiedUser?: {
+    id: string;
+    username: string;
+    email: string;
+    role: string;
+  };
+  
+  // Timestamps
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AnalyticsData {
