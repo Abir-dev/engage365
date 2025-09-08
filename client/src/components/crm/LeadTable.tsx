@@ -79,12 +79,28 @@ const LeadTable = ({
   const filteredLeads = leads
     .filter((lead) => {
       const matchesSearch =
-        (lead.customerName?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
-        (lead.emailId?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
-        (lead.contactNumber?.toLowerCase() || "").includes(searchTerm.toLowerCase());
+        (
+          lead.customerName?.toLowerCase() ||
+          lead.name?.toLowerCase() ||
+          ""
+        ).includes(searchTerm.toLowerCase()) ||
+        (
+          lead.emailId?.toLowerCase() ||
+          lead.email?.toLowerCase() ||
+          ""
+        ).includes(searchTerm.toLowerCase()) ||
+        (
+          lead.contactNumber?.toLowerCase() ||
+          lead.phone?.toLowerCase() ||
+          ""
+        ).includes(searchTerm.toLowerCase()) ||
+        (lead.leadId?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
+        (lead.leadType?.toLowerCase() || "").includes(searchTerm.toLowerCase());
 
       const matchesStatus =
-        statusFilter === "all" || (lead.currentStatus as any) === statusFilter || (lead.status as any) === statusFilter;
+        statusFilter === "all" ||
+        lead.currentStatus === statusFilter ||
+        lead.status === statusFilter;
 
       return matchesSearch && matchesStatus;
     })
@@ -251,30 +267,27 @@ const LeadTable = ({
                       {lead.customerName || lead.name}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      {lead.leadId || '—'}
+                      {lead.leadId || "—"}
                     </div>
                   </div>
                 </TableCell>
-                <TableCell className="font-medium">{lead.emailId || '—'}</TableCell>
-                <TableCell className="font-medium">{lead.company}</TableCell>
-                <TableCell>
-                  <StatusBadge status={lead.status} />
+                <TableCell className="font-medium">
+                  {lead.emailId || lead.email || "—"}
+                </TableCell>
+                <TableCell className="font-medium">
+                  {lead.contactNumber || lead.phone || "—"}
                 </TableCell>
                 <TableCell className="text-muted-foreground">
-                  {lead.owner?.username || "Unassigned"}
+                  {lead.leadType || "—"}
                 </TableCell>
                 <TableCell>
-                  <span className="font-medium text-foreground">
-                    {lead.contactNumber || "—"}
-                  </span>
-                </TableCell>
-                <TableCell className="text-muted-foreground">{lead.leadType || '—'}</TableCell>
-                <TableCell>
-                  <StatusBadge status={(lead.currentStatus as any) || (lead.status as any)} />
+                  <StatusBadge status={lead.currentStatus || lead.status} />
                 </TableCell>
                 <TableCell className="text-muted-foreground text-sm">
                   <div className="space-y-1">
-                    <div>{lead.followUpDate ? formatDate(lead.followUpDate) : '—'}</div>
+                    <div>
+                      {lead.followUpDate ? formatDate(lead.followUpDate) : "—"}
+                    </div>
                     {lead.updatedAt && (
                       <div className="text-xs text-primary font-medium">
                         {getRelativeTime(lead.updatedAt)}

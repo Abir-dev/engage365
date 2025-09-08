@@ -31,8 +31,7 @@ import EditLeadModal from "./EditLeadModal";
 import AssignLeadModal, { TeamMember } from "./AssignLeadModal";
 import StatusBadge, { LeadStatus } from "./StatusBadge";
 import LeadTimeline from "./LeadTimeline";
-import { Lead } from "./LeadCard";
-import { deleteLead } from "@/services/leadsService";
+import { deleteLead, Lead } from "@/services/leadsService";
 import {
   CheckCircle,
   XCircle,
@@ -380,14 +379,17 @@ const AdminDashboard = ({
                           className="rounded"
                         />
                         <div>
-                          <div className="font-medium">{lead.customerName || lead.name}</div>
+                          <div className="font-medium">
+                            {lead.customerName || lead.name}
+                          </div>
                           <div className="text-sm text-muted-foreground">
-                            {lead.emailId || '—'} • {lead.leadType || '—'}
+                            {lead.emailId || "—"} • {lead.leadType || "—"}
                           </div>
                           <div className="text-xs text-muted-foreground mt-1">
                             Created {formatDate(lead.createdAt)}
-                            {lead.followUpDate ?
-                              ` • Follow-up: ${formatDate(lead.followUpDate)}` : ''}
+                            {lead.followUpDate
+                              ? ` • Follow-up: ${formatDate(lead.followUpDate)}`
+                              : ""}
                           </div>
                         </div>
                       </div>
@@ -519,7 +521,7 @@ const AdminDashboard = ({
             <AlertDialogDescription>
               Are you sure you want to delete the lead{" "}
               <span className="font-semibold text-foreground">
-                "{leadToDelete?.name}"
+                "{leadToDelete?.customerName || leadToDelete?.name}"
               </span>
               ? This action cannot be undone and will permanently remove the
               lead from the system.
