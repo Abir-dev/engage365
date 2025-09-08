@@ -342,7 +342,7 @@ const EditLeadModal = ({
               </div>
               <div className="space-y-1">
                 <Label htmlFor="emailId" className="text-sm">
-                  Email ID *
+                  Email ID (Optional)
                 </Label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -353,7 +353,6 @@ const EditLeadModal = ({
                     onChange={(e) => handleChange("emailId", e.target.value)}
                     placeholder="krankumar123@gmail.com"
                     className="pl-10 h-9"
-                    required
                   />
                 </div>
               </div>
