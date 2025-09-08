@@ -326,5 +326,502 @@ router.get('/creation-timeline', async (req, res) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 });
+router.put('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { userId } = req.query;
+    const { 
+      // New schema fields
+      leadId,
+      date,
+      leadType,
+      customerName,
+      contactNumber,
+      alternativeNo,
+      emailId,
+      education,
+      passOutYear,
+      productOfInterest,
+      followUpDate,
+      currentStatus,
+      remarks,
+      leadModifiedBy,
+      
+      // Legacy fields for backward compatibility
+      firstName, 
+      lastName, 
+      email, 
+      phone, 
+      company, 
+      source, 
+      status, 
+      isApproved, 
+      notes 
+    } = req.body;
+
+    logger.info(`Updating lead ${id} with data:`, { 
+      // New schema fields
+      leadId, date, leadType, customerName, contactNumber, alternativeNo, 
+      emailId, education, passOutYear, productOfInterest, followUpDate, 
+      currentStatus, remarks, leadModifiedBy,
+      // Legacy fields
+      firstName, lastName, email, phone, company, source, status, isApproved, notes 
+    });
+    logger.info(`Request params:`, { id, userId, query: req.query, body: req.body });
+
+    if (!userId || typeof userId !== 'string') {
+      logger.error(`Invalid userId: ${userId} (type: ${typeof userId})`);
+      return res.status(400).json({ error: 'UserId is required' });
+    }
+
+    // First, check if the lead exists at all
+    const leadExists = await prisma.leads.findUnique({
+      where: { id },
+      include: {
+        accessibleBy: {
+          select: { id: true, username: true }
+        },
+        createdBy: {
+          select: { id: true, username: true }
+        },
+        owner: {
+          select: { id: true, username: true }
+        }
+      }
+    });
+
+    logger.info(`Lead ${id} exists:`, leadExists ? 'Yes' : 'No');
+    if (leadExists) {
+      logger.info(`Lead ${id} accessibleBy users:`, leadExists.accessibleBy.map(u => u.username));
+      logger.info(`Lead ${id} createdBy:`, leadExists.createdBy.username);
+      logger.info(`Lead ${id} owner:`, leadExists.owner?.username || 'None');
+      logger.info(`Requesting user ID: ${userId}`);
+    }
+
+    if (!leadExists) {
+      return res.status(404).json({ error: 'Lead not found' });
+    }
+
+    // Check if user has access to this lead
+    const hasAccess = leadExists.accessibleBy.some(user => user.id === userId) ||
+                     leadExists.createdById === userId ||
+                     leadExists.ownerId === userId;
+
+    logger.info(`User ${userId} has access to lead ${id}:`, hasAccess);
+    logger.info(`Access check details:`, {
+      accessibleByUsers: leadExists.accessibleBy.map(u => u.id),
+      createdById: leadExists.createdById,
+      ownerId: leadExists.ownerId,
+      requestingUserId: userId
+    });
+
+    if (!hasAccess) {
+      logger.error(`Access denied for user ${userId} to lead ${id}`);
+      return res.status(403).json({ error: 'Access denied to this lead' });
+    }
+
+    // Prepare update data - only include fields that are provided and not undefined
+    const updateData: any = {};
+    
+    // New schema fields
+    if (leadId !== undefined) updateData.leadId = leadId;
+    if (date !== undefined) updateData.date = date ? new Date(date) : null;
+    if (leadType !== undefined) updateData.leadType = leadType;
+    if (customerName !== undefined) updateData.customerName = customerName;
+    if (contactNumber !== undefined) updateData.contactNumber = contactNumber;
+    if (alternativeNo !== undefined) updateData.alternativeNo = alternativeNo;
+    if (emailId !== undefined) updateData.emailId = emailId;
+    if (education !== undefined) updateData.education = education;
+    if (passOutYear !== undefined) updateData.passOutYear = passOutYear;
+    if (productOfInterest !== undefined) updateData.productOfInterest = productOfInterest;
+    if (followUpDate !== undefined) updateData.followUpDate = followUpDate ? new Date(followUpDate) : null;
+    if (currentStatus !== undefined) updateData.currentStatus = currentStatus;
+    if (remarks !== undefined) updateData.remarks = remarks;
+    if (leadModifiedBy !== undefined) updateData.leadModifiedBy = leadModifiedBy;
+    
+    // Legacy fields for backward compatibility
+    if (firstName !== undefined) updateData.firstName = firstName;
+    if (lastName !== undefined) updateData.lastName = lastName;
+    if (email !== undefined) updateData.email = email;
+    if (phone !== undefined) updateData.phone = phone;
+    if (company !== undefined) updateData.company = company;
+    if (source !== undefined) updateData.source = source;
+    if (status !== undefined) updateData.status = status;
+    if (typeof isApproved === 'boolean') updateData.isApproved = isApproved;
+    
+    // Smart field mapping - if new fields are provided, auto-map to legacy fields
+    if (customerName !== undefined && firstName === undefined) {
+      updateData.firstName = customerName?.split(' ')[0] || '';
+    }
+    if (customerName !== undefined && lastName === undefined) {
+      updateData.lastName = customerName?.split(' ').slice(1).join(' ') || '';
+    }
+    if (emailId !== undefined && email === undefined) {
+      updateData.email = emailId;
+    }
+    if (contactNumber !== undefined && phone === undefined) {
+      updateData.phone = contactNumber;
+    }
+    if (leadType !== undefined && source === undefined) {
+      updateData.source = leadType;
+    }
+    if (currentStatus !== undefined && status === undefined) {
+      updateData.status = currentStatus;
+    }
+
+    logger.info(`Update data for lead ${id}:`, updateData);
+
+    const updatedLead = await prisma.leads.update({
+      where: { id },
+      data: updateData,
+      include: {
+        createdBy: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },
+        owner: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },
+        modifiedUser: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        }
+      }
+    });
+
+    // If notes are provided, create a new note entry
+    if (notes !== undefined && notes.trim()) {
+      await prisma.notes.create({
+        data: {
+          content: notes,
+          leadId: id,
+          createdById: userId
+        }
+      });
+      logger.info(`Created note for lead ${id}:`, notes);
+    }
+
+    logger.info(`Successfully updated lead ${id}`);
+    res.json({ lead: updatedLead });
+  } catch (error) {
+    logger.error("Error in updateLead controller:", error);
+    res.status(500).json({ error: "Failed to update lead" });
+  }
+});
+
+// DELETE /api/leads/:id - Delete lead
+router.delete('/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { userId } = req.query;
+
+    if (!userId || typeof userId !== 'string') {
+      return res.status(400).json({ error: 'UserId is required' });
+    }
+
+    // Check if lead exists and is accessible by user
+    const existingLead = await prisma.leads.findFirst({
+      where: {
+        id,
+        accessibleBy: {
+          some: {
+            id: userId
+          }
+        }
+      }
+    });
+
+    if (!existingLead) {
+      return res.status(404).json({ error: 'Lead not found' });
+    }
+
+    await prisma.leads.delete({
+      where: { id }
+    });
+
+    res.status(204).send();
+  } catch (error) {
+    logger.error("Error in deleteLead controller:", error);
+    res.status(500).json({ error: "Failed to delete lead" });
+  }
+});
+
+// PATCH /api/leads/:id/approve - Approve lead (admin only)
+router.patch('/:id/approve', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const updatedLead = await prisma.leads.update({
+      where: { id },
+      data: { isApproved: true },
+      include: {
+        createdBy: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        }
+      }
+    });
+
+    res.json(updatedLead);
+  } catch (error) {
+    logger.error("Error in approveLead controller:", error);
+    res.status(500).json({ error: "Failed to approve lead" });
+  }
+});
+
+// PATCH /api/leads/:id/reject - Reject lead (admin only)
+router.patch('/:id/reject', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    await prisma.leads.delete({
+      where: { id }
+    });
+
+    res.status(204).send();
+  } catch (error) {
+    logger.error("Error in rejectLead controller:", error);
+    res.status(500).json({ error: "Failed to reject lead" });
+  }
+});
+
+
+// POST /api/leads/assign - Assign leads to a user
+router.post('/assign', async (req, res) => {
+  try {
+    const { leadIds, assigneeId, notes } = req.body;
+
+    if (!leadIds || !Array.isArray(leadIds) || leadIds.length === 0) {
+      return res.status(400).json({ error: 'leadIds array is required and must not be empty' });
+    }
+
+    if (!assigneeId || typeof assigneeId !== 'string') {
+      return res.status(400).json({ error: 'assigneeId is required' });
+    }
+
+    // Verify the assignee exists
+    const assignee = await prisma.user.findUnique({
+      where: { id: assigneeId },
+      select: { id: true, username: true, role: true }
+    });
+
+    if (!assignee) {
+      return res.status(404).json({ error: 'Assignee not found' });
+    }
+
+    // Verify all leads exist
+    const existingLeads = await prisma.leads.findMany({
+      where: {
+        id: { in: leadIds }
+      },
+      select: { id: true }
+    });
+
+    logger.info(`Found ${existingLeads.length} leads out of ${leadIds.length} requested`);
+
+    if (existingLeads.length !== leadIds.length) {
+      const foundIds = existingLeads.map(lead => lead.id);
+      const missingIds = leadIds.filter(id => !foundIds.includes(id));
+      logger.error(`Missing leads: ${missingIds.join(', ')}`);
+      return res.status(404).json({ 
+        error: 'One or more leads not found',
+        missingLeads: missingIds
+      });
+    }
+
+    // Update each lead to include the assignee in accessibleBy and set as owner
+    // Use a transaction to ensure all updates succeed or fail together
+    const assignmentResults: Array<{
+      leadId: string;
+      success: boolean;
+      message?: string;
+      error?: string;
+    }> = [];
+    
+    await prisma.$transaction(async (tx) => {
+      for (const leadId of leadIds) {
+        try {
+          logger.info(`Assigning lead ${leadId} to user ${assigneeId}`);
+          
+          // First, check if the user is already in the accessibleBy relationship
+          const existingLead = await tx.leads.findUnique({
+            where: { id: leadId },
+            include: {
+              accessibleBy: {
+                select: { id: true, username: true }
+              }
+            }
+          });
+
+          if (!existingLead) {
+            throw new Error(`Lead ${leadId} not found during assignment`);
+          }
+
+          const isAlreadyAccessible = existingLead.accessibleBy.some(user => user.id === assigneeId);
+          
+          if (isAlreadyAccessible) {
+            logger.info(`User ${assigneeId} already has access to lead ${leadId}, updating owner only`);
+            await tx.leads.update({
+              where: { id: leadId },
+              data: {
+                ownerId: assigneeId
+              }
+            });
+          } else {
+            logger.info(`Adding user ${assigneeId} to accessibleBy for lead ${leadId}`);
+            await tx.leads.update({
+              where: { id: leadId },
+              data: {
+                accessibleBy: {
+                  connect: { id: assigneeId }
+                },
+                ownerId: assigneeId
+              }
+            });
+          }
+          
+          assignmentResults.push({
+            leadId,
+            success: true,
+            message: `Successfully assigned lead ${leadId} to user ${assigneeId}`
+          });
+          
+          logger.info(`Successfully assigned lead ${leadId} to user ${assigneeId}`);
+          
+        } catch (error: any) {
+          logger.error(`Failed to assign lead ${leadId} to user ${assigneeId}:`, error);
+          assignmentResults.push({
+            leadId,
+            success: false,
+            error: error.message || 'Unknown error occurred'
+          });
+          throw error; // Re-throw to rollback transaction
+        }
+      }
+    });
+
+    // Create assignment notes if provided
+    if (notes && notes.trim()) {
+      const notePromises = leadIds.map(leadId =>
+        prisma.notes.create({
+          data: {
+            content: `Lead assigned to ${assignee.username}. ${notes}`,
+            leadId: leadId,
+            createdById: assigneeId
+          }
+        })
+      );
+
+      await Promise.all(notePromises);
+    }
+
+    // Verify the assignment was successful
+    const updatedLeads = await prisma.leads.findMany({
+      where: {
+        id: { in: leadIds }
+      },
+      select: {
+        id: true,
+        ownerId: true,
+        accessibleBy: {
+          select: { id: true, username: true }
+        }
+      }
+    });
+
+    logger.info(`Assignment verification: ${updatedLeads.length} leads updated`);
+    updatedLeads.forEach(lead => {
+      logger.info(`Lead ${lead.id}: owner=${lead.ownerId}, accessibleBy=${lead.accessibleBy.map(u => u.username).join(', ')}`);
+    });
+
+    // Count successful assignments
+    const successfulAssignments = assignmentResults.filter(result => result.success).length;
+    const failedAssignments = assignmentResults.filter(result => !result.success);
+
+    res.json({ 
+      message: `Successfully assigned ${successfulAssignments} out of ${leadIds.length} lead(s) to ${assignee.username}`,
+      assignedLeads: leadIds,
+      assignee: {
+        id: assignee.id,
+        username: assignee.username
+      },
+      owner: {
+        id: assignee.id,
+        username: assignee.username
+      },
+      assignmentResults: assignmentResults,
+      summary: {
+        total: leadIds.length,
+        successful: successfulAssignments,
+        failed: failedAssignments.length,
+        failures: failedAssignments
+      },
+      verification: {
+        totalUpdated: updatedLeads.length,
+        leads: updatedLeads.map(lead => ({
+          id: lead.id,
+          ownerId: lead.ownerId,
+          accessibleBy: lead.accessibleBy.map(u => u.username)
+        }))
+      }
+    });
+
+  } catch (error: any) {
+    logger.error("Error in assignLeads controller:", error);
+    
+    // Provide more detailed error information
+    let errorMessage = "Failed to assign leads";
+    let statusCode = 500;
+    
+    if (error?.message) {
+      errorMessage = error.message;
+    }
+    
+    // Check for specific Prisma errors
+    if (error?.code) {
+      switch (error.code) {
+        case 'P2002':
+          errorMessage = "Database constraint violation - user may already be assigned to some leads";
+          statusCode = 409;
+          break;
+        case 'P2025':
+          errorMessage = "One or more leads not found";
+          statusCode = 404;
+          break;
+        case 'P2003':
+          errorMessage = "Invalid user ID provided";
+          statusCode = 400;
+          break;
+        default:
+          errorMessage = `Database error: ${error.code}`;
+      }
+    }
+    
+    res.status(statusCode).json({ 
+      error: errorMessage,
+      details: error?.message,
+      code: error?.code,
+      leadIds: req.body?.leadIds || [],
+      assigneeId: req.body?.assigneeId || null
+    });
+  }
+});
 
 export default router;

@@ -118,7 +118,7 @@ const EditLeadModal = ({
         date: lead.date
           ? new Date(lead.date).toISOString().split("T")[0]
           : new Date().toISOString().split("T")[0],
-        leadType: lead.leadType || "Direct Lead",
+        leadType: lead.leadType || "DIRECT_LEAD",
         customerName: lead.customerName || "",
         contactNumber: lead.contactNumber || "",
         alternativeNo: lead.alternativeNo || "",
