@@ -8,7 +8,8 @@ import CallReviewForm from "./CallReviewForm";
 import LeadTimeline from "./LeadTimeline";
 import { Lead } from "./LeadCard";
 import StatusBadge from "./StatusBadge";
-import { Send, User, Phone, Target, CheckCircle } from "lucide-react";
+import AssignLeadModal, { TeamMember } from "./AssignLeadModal";
+import { Send, User, Phone, Target, CheckCircle, Settings } from "lucide-react";
 
 interface EmployeeDashboardProps {
   leads: Lead[];
@@ -18,6 +19,9 @@ interface EmployeeDashboardProps {
   onEditLead?: (lead: Lead) => void;
   onUpdateLead?: (leadId: string, updatedData: Partial<Lead>) => Promise<void>;
   onSubmitCallReview?: (leadId: string, reviewData: any) => void;
+  // Added for bulk-assign like Admin
+  teamMembers?: TeamMember[];
+  onAssignLeads?: (leadIds: string[], assigneeId: string, notes?: string) => Promise<void>;
 }
 
 const EmployeeDashboard = ({ 
@@ -27,10 +31,14 @@ const EmployeeDashboard = ({
   onViewLead, 
   onEditLead,
   onUpdateLead,
-  onSubmitCallReview 
+  onSubmitCallReview,
+  teamMembers = [],
+  onAssignLeads,
 }: EmployeeDashboardProps) => {
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
   const [selectedLeadForReview, setSelectedLeadForReview] = useState<Lead | null>(null);
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Debug: Log all data
   console.log('Debug - All leads:', leads);
@@ -96,10 +104,18 @@ const EmployeeDashboard = ({
           <h1 className="text-3xl font-bold text-foreground">My Dashboard</h1>
           <p className="text-muted-foreground">Welcome back, {currentUser?.name}</p>
         </div>
-        <Button onClick={onRequestLead} className="gradient-primary text-white shadow-glow">
-          <Send className="h-4 w-4 mr-2" />
-          Request New Lead
-        </Button>
+        <div className="flex items-center space-x-2">
+          {selectedLeads.length > 0 && (
+            <Button size="sm" variant="secondary" onClick={() => setShowAssignModal(true)}>
+              <Settings className="h-4 w-4 mr-2" />
+              Assign Selected ({selectedLeads.length})
+            </Button>
+          )}
+          <Button onClick={onRequestLead} className="gradient-primary text-white shadow-glow">
+            <Send className="h-4 w-4 mr-2" />
+            Request New Lead
+          </Button>
+        </div>
       </div>
 
       {/* Quick Stats */}
@@ -181,7 +197,17 @@ const EmployeeDashboard = ({
         <TabsContent value="active" className="space-y-6">
           <Card className="crm-card">
             <CardHeader>
-              <CardTitle className="text-lg font-semibold">Active Leads</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg font-semibold">Active Leads</CardTitle>
+                {selectedLeads.length > 0 && (
+                  <div className="flex items-center space-x-2">
+                    <Button size="sm" onClick={() => setShowAssignModal(true)}>
+                      <Settings className="h-4 w-4 mr-2" />
+                      Assign ({selectedLeads.length})
+                    </Button>
+                  </div>
+                )}
+              </div>
             </CardHeader>
             <CardContent>
               <LeadTable 
@@ -190,6 +216,9 @@ const EmployeeDashboard = ({
                 onEdit={onEditLead}
                 userRole="employee"
                 onSelectLead={setSelectedLeadForReview}
+                showBulkActions={true}
+                selectedLeads={selectedLeads}
+                onSelectMultiple={setSelectedLeads}
               />
             </CardContent>
           </Card>
@@ -231,7 +260,17 @@ const EmployeeDashboard = ({
         <TabsContent value="all">
           <Card className="crm-card">
             <CardHeader>
-              <CardTitle className="text-lg font-semibold">All My Leads ({myLeads.length})</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg font-semibold">All My Leads ({myLeads.length})</CardTitle>
+                {selectedLeads.length > 0 && (
+                  <div className="flex items-center space-x-2">
+                    <Button size="sm" onClick={() => setShowAssignModal(true)}>
+                      <Settings className="h-4 w-4 mr-2" />
+                      Assign ({selectedLeads.length})
+                    </Button>
+                  </div>
+                )}
+              </div>
             </CardHeader>
             <CardContent>
               <LeadTable 
@@ -239,6 +278,9 @@ const EmployeeDashboard = ({
                 onViewDetails={onViewLead}
                 onEdit={onEditLead}
                 userRole="employee"
+                showBulkActions={true}
+                selectedLeads={selectedLeads}
+                onSelectMultiple={setSelectedLeads}
               />
             </CardContent>
           </Card>
@@ -255,6 +297,27 @@ const EmployeeDashboard = ({
           />
         </TabsContent>
       </Tabs>
+
+      {/* Assign Leads Modal (Employee bulk-assign like Admin) */}
+      <AssignLeadModal
+        leads={selectedLeads.map(id => leads.find(l => l.id === id)).filter(Boolean) as Lead[]}
+        teamMembers={teamMembers}
+        isOpen={showAssignModal}
+        onClose={() => setShowAssignModal(false)}
+        onAssignLeads={async (leadIds, assigneeId, notes) => {
+          if (!onAssignLeads) return;
+          setIsSubmitting(true);
+          try {
+            await onAssignLeads(leadIds, assigneeId, notes);
+            setSelectedLeads([]);
+            setShowAssignModal(false);
+          } finally {
+            setIsSubmitting(false);
+          }
+        }}
+        userRole="team_lead"
+        isSubmitting={isSubmitting}
+      />
     </div>
   );
 };

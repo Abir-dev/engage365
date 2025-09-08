@@ -61,7 +61,7 @@ model Leads {
   education         String?
   emailId           String?
   followUpDate      DateTime?
-  leadId            String?      @unique
+  leadId            String?      
   leadModifiedBy    String?      @db.Uuid
   leadType          LeadType?
   passOutYear       String?

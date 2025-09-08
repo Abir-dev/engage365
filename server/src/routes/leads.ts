@@ -532,13 +532,23 @@ router.delete('/:id', async (req, res) => {
       return res.status(400).json({ error: 'UserId is required' });
     }
 
-    // Check if lead exists and is accessible by user
-    const existingLead = await prisma.leads.findFirst({
-      where: {
-        id,
+    // Get the user to check their role
+    const user = await prisma.user.findUnique({
+      where: { id: userId }
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    // Check if lead exists
+    const existingLead = await prisma.leads.findUnique({
+      where: { id },
+      include: {
         accessibleBy: {
-          some: {
-            id: userId
+          select: {
+            id: true,
+            username: true
           }
         }
       }
@@ -546,6 +556,18 @@ router.delete('/:id', async (req, res) => {
 
     if (!existingLead) {
       return res.status(404).json({ error: 'Lead not found' });
+    }
+
+    // Check if user has access to delete this lead
+    // Admin users can delete any lead
+    const isAdmin = user.role === 'ADMIN';
+    const hasAccess = isAdmin || 
+                     existingLead.accessibleBy.some(u => u.id === userId) ||
+                     existingLead.createdById === userId ||
+                     existingLead.ownerId === userId;
+
+    if (!hasAccess) {
+      return res.status(403).json({ error: 'Access denied' });
     }
 
     await prisma.leads.delete({

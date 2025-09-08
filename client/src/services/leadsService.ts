@@ -389,6 +389,29 @@ export const fetchTimelineEvents = async (userId?: string): Promise<any[]> => {
   }
 };
 
+// Delete a lead
+export const deleteLead = async (leadId: string, userId: string): Promise<void> => {
+  try {
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    
+    const response = await fetch(`${API_BASE_URL}/leads/${leadId}?userId=${encodeURIComponent(userId)}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Failed to delete lead: ${response.statusText} - ${errorText}`);
+    }
+  } catch (error) {
+    console.error('Error deleting lead:', error);
+    throw error;
+  }
+};
+
 // Set up real-time updates using polling (can be replaced with WebSocket later)
 export const useRealtimeLeads = (userId: string, intervalMs: number = 30000) => {
   const [leads, setLeads] = useState<Lead[]>([]);
