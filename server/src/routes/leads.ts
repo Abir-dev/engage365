@@ -152,6 +152,135 @@ router.get('/analytics', async (req, res) => {
   }
 });
 
+// POST /api/leads - Create a new lead
+router.post('/', async (req, res) => {
+  try {
+    const {
+      // New schema fields
+      leadId,
+      date,
+      leadType,
+      customerName,
+      contactNumber,
+      alternativeNo,
+      emailId,
+      education,
+      passOutYear,
+      productOfInterest,
+      followUpDate,
+      currentStatus,
+      remarks,
+      leadModifiedBy,
+      
+      // Legacy fields for backward compatibility
+      firstName,
+      lastName,
+      email,
+      phone,
+      company,
+      source,
+      status,
+      
+      // Admin-specific fields
+      accessibleByIds,
+      
+      // Required fields
+      createdById
+    } = req.body;
+
+    // Validate required fields
+    if (!createdById) {
+      return res.status(400).json({ error: 'createdById is required' });
+    }
+
+    // Check if user exists
+    const user = await prisma.user.findUnique({
+      where: { id: createdById }
+    });
+
+    if (!user) {
+      return res.status(400).json({ error: 'User not found' });
+    }
+
+    // Create the lead with new schema fields
+    const lead = await prisma.leads.create({
+      data: {
+        // New schema fields
+        leadId: leadId || null,
+        date: date ? new Date(date) : null,
+        leadType: leadType || null,
+        customerName: customerName || null,
+        contactNumber: contactNumber || null,
+        alternativeNo: alternativeNo || null,
+        emailId: emailId || null,
+        education: education || null,
+        passOutYear: passOutYear || null,
+        productOfInterest: productOfInterest || null,
+        followUpDate: followUpDate ? new Date(followUpDate) : null,
+        currentStatus: currentStatus || 'FRESH_LEAD',
+        remarks: remarks || null,
+        leadModifiedBy: leadModifiedBy || null,
+        
+        // Legacy fields for backward compatibility
+        firstName: firstName || customerName?.split(' ')[0] || null,
+        lastName: lastName || customerName?.split(' ').slice(1).join(' ') || null,
+        email: email || emailId || null,
+        phone: phone || contactNumber || null,
+        company: company || null,
+        source: source || leadType || null,
+        status: status || currentStatus || 'FRESH_LEAD',
+        
+        // Required relationships
+        createdById,
+        ownerId: createdById, // Set owner to creator initially
+        isApproved: user.role === 'ADMIN' || user.role === 'TEAM_LEAD', // Auto-approve for admin/team_lead
+        
+        // Set up access permissions
+        accessibleBy: {
+          connect: [
+            { id: createdById }, // Creator always has access
+            ...(accessibleByIds && Array.isArray(accessibleByIds) 
+              ? accessibleByIds.map((id: string) => ({ id }))
+              : [])
+          ]
+        }
+      },
+      include: {
+        createdBy: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },
+        owner: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },
+        modifiedUser: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        }
+      }
+    });
+
+    logger.info(`Lead created successfully: ${lead.id} by user: ${createdById}`);
+    res.status(201).json({ lead });
+  } catch (error) {
+    logger.error("Error in createLead controller:", error);
+    res.status(500).json({ error: "Failed to create lead" });
+  }
+});
+
 // New route for lead creation timeline
 router.get('/creation-timeline', async (req, res) => {
   try {
