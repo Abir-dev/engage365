@@ -4,7 +4,64 @@ import { Button } from "@/components/ui/button";
 import StatusBadge, { LeadStatus, PrismaLeadStatus } from "./StatusBadge";
 import { Phone, Mail, User, Calendar, MoreHorizontal, Tag } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Lead } from "@/services/leadsService";
+// import { Lead } from "@/services/leadsService";
+
+export interface Lead {
+  id: string;
+  
+  // New schema fields
+  leadId?: string;
+  date?: string;
+  leadModifiedBy?: string;
+  leadType?: string;
+  customerName?: string;
+  contactNumber?: string;
+  alternativeNo?: string;
+  emailId?: string;
+  education?: string;
+  passOutYear?: string;
+  productOfInterest?: string;
+  followUpDate?: string;
+  currentStatus?: LeadStatus | PrismaLeadStatus;
+  remarks?: string;
+  
+  // Legacy fields for backward compatibility
+  name?: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  company?: string;
+  status?: LeadStatus | PrismaLeadStatus;
+  source?: string;
+  value?: number;
+  priority?: 'low' | 'medium' | 'high';
+  notes?: string;
+  owner?: string | {
+    id: string;
+    username: string;
+    email: string;
+    role: string;
+  };
+  
+  // User relationships
+  createdBy?: {
+    id: string;
+    username: string;
+    email: string;
+    role: string;
+  };
+  modifiedUser?: {
+    id: string;
+    username: string;
+    email: string;
+    role: string;
+  };
+  
+  // Timestamps
+  createdAt: string;
+  updatedAt: string;
+}
 
 interface LeadCardProps {
   lead: Lead;
