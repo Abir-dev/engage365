@@ -78,9 +78,13 @@ class CallReviewService {
   private async request(endpoint: string, options: RequestInit = {}, userId?: string) {
     const url = `${API_BASE_URL}${endpoint}${userId ? `?userId=${userId}` : ''}`;
     
+    // Get token from sessionStorage (primary) or localStorage (fallback)
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    
     const config: RequestInit = {
       headers: {
         'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
         ...options.headers,
       },
       ...options,
