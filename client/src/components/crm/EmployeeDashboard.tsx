@@ -6,6 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import LeadTable from "./LeadTable";
 import CallReviewForm from "./CallReviewForm";
 import LeadTimeline from "./LeadTimeline";
+import LeadDetailsModal from "./LeadDetailsModal";
 import EditLeadModal from "./EditLeadModal";
 import { Lead } from "./LeadCard";
 import StatusBadge from "./StatusBadge";
@@ -42,6 +43,8 @@ const EmployeeDashboard = ({
 }: EmployeeDashboardProps) => {
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
   const [selectedLeadForReview, setSelectedLeadForReview] =
+    useState<Lead | null>(null);
+  const [selectedLeadForDetails, setSelectedLeadForDetails] =
     useState<Lead | null>(null);
   const [selectedLeadForEdit, setSelectedLeadForEdit] = useState<Lead | null>(
     null
@@ -95,6 +98,10 @@ const EmployeeDashboard = ({
       console.error("Error updating lead:", error);
       throw error;
     }
+  };
+
+  const handleViewLead = (lead: Lead) => {
+    setSelectedLeadForDetails(lead);
   };
 
   const handleEditLead = (lead: Lead) => {
@@ -250,7 +257,7 @@ const EmployeeDashboard = ({
             <CardContent>
               <LeadTable
                 leads={activeLeads}
-                onViewDetails={onViewLead}
+                onViewDetails={handleViewLead}
                 onEdit={handleEditLead}
                 userRole="employee"
                 onSelectLead={setSelectedLeadForReview}
@@ -278,7 +285,7 @@ const EmployeeDashboard = ({
               <CardContent>
                 <LeadTable
                   leads={activeLeads}
-                  onViewDetails={onViewLead}
+                  onViewDetails={handleViewLead}
                   onEdit={handleEditLead}
                   userRole="employee"
                   onSelectLead={setSelectedLeadForReview}
@@ -315,7 +322,7 @@ const EmployeeDashboard = ({
             <CardContent>
               <LeadTable
                 leads={myLeads}
-                onViewDetails={onViewLead}
+                onViewDetails={handleViewLead}
                 onEdit={handleEditLead}
                 userRole="employee"
                 showBulkActions={true}
@@ -337,6 +344,15 @@ const EmployeeDashboard = ({
           />
         </TabsContent>
       </Tabs>
+
+      {/* Lead Details Modal */}
+      <LeadDetailsModal
+        lead={selectedLeadForDetails}
+        isOpen={!!selectedLeadForDetails}
+        onClose={() => setSelectedLeadForDetails(null)}
+        onEdit={handleEditLead}
+        userRole="employee"
+      />
 
       {/* Edit Lead Modal */}
       <EditLeadModal
