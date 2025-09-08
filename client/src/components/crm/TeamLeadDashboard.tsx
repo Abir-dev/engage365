@@ -292,7 +292,17 @@ const TeamLeadDashboard = ({
         <TabsContent value="my-leads">
           <Card className="crm-card">
             <CardHeader>
-              <CardTitle className="text-lg font-semibold">My Leads ({myLeads.length})</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg font-semibold">My Leads ({myLeads.length})</CardTitle>
+                {selectedLeads.length > 0 && (
+                  <div className="flex items-center space-x-2">
+                    <Button size="sm" onClick={handleBulkAssign}>
+                      <Settings className="h-4 w-4 mr-2" />
+                      Assign ({selectedLeads.length})
+                    </Button>
+                  </div>
+                )}
+              </div>
             </CardHeader>
             <CardContent>
               <LeadTable 
@@ -300,6 +310,9 @@ const TeamLeadDashboard = ({
                 onViewDetails={handleViewLead}
                 onEdit={handleEditLead}
                 userRole="team_lead"
+                showBulkActions={true}
+                selectedLeads={selectedLeads}
+                onSelectMultiple={setSelectedLeads}
               />
             </CardContent>
           </Card>
