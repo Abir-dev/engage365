@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import StatusBadge, { LeadStatus } from "./StatusBadge";
-import { Lead } from "./LeadCard";
+import { Lead } from "@/services/leadsService";
 import { Search, Filter, Users, MoreHorizontal, Eye, Edit } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
@@ -50,11 +50,11 @@ const LeadTable = ({
 
   const filteredLeads = leads.filter(lead => {
     const matchesSearch = 
-      (lead.name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-      (lead.email?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
-      (lead.company?.toLowerCase() || '').includes(searchTerm.toLowerCase());
+      (lead.customerName?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+      (lead.emailId?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+      (lead.contactNumber?.toLowerCase() || '').includes(searchTerm.toLowerCase());
     
-    const matchesStatus = statusFilter === "all" || lead.status === statusFilter;
+    const matchesStatus = statusFilter === "all" || (lead.currentStatus as any) === statusFilter || (lead.status as any) === statusFilter;
     
     return matchesSearch && matchesStatus;
   }).sort((a, b) => {
@@ -172,11 +172,11 @@ const LeadTable = ({
                 </TableHead>
               )}
               <TableHead>Lead</TableHead>
-              <TableHead>Company</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Owner</TableHead>
+              <TableHead>Email</TableHead>
               <TableHead>Phone</TableHead>
-              <TableHead>Last Updated</TableHead>
+              <TableHead>Lead Type</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Follow-up</TableHead>
               <TableHead className="w-12"></TableHead>
             </TableRow>
           </TableHeader>
@@ -200,28 +200,28 @@ const LeadTable = ({
                 )}
                 <TableCell>
                   <div className="space-y-1">
-                    <div className="font-medium text-foreground">{lead.name}</div>
-                    <div className="text-sm text-muted-foreground">{lead.email}</div>
+                    <div className="font-medium text-foreground">{lead.customerName || lead.name}</div>
+                    <div className="text-sm text-muted-foreground">{lead.leadId || '—'}</div>
                   </div>
                 </TableCell>
-                <TableCell className="font-medium">{lead.company}</TableCell>
-                <TableCell>
-                  <StatusBadge status={lead.status} />
-                </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {lead.owner?.username || 'Unassigned'}
-                </TableCell>
+                <TableCell className="font-medium">{lead.emailId || '—'}</TableCell>
                 <TableCell>
                   <span className="font-medium text-foreground">
-                    {lead.phone || '—'}
+                    {lead.contactNumber || '—'}
                   </span>
+                </TableCell>
+                <TableCell className="text-muted-foreground">{lead.leadType || '—'}</TableCell>
+                <TableCell>
+                  <StatusBadge status={(lead.currentStatus as any) || (lead.status as any)} />
                 </TableCell>
                 <TableCell className="text-muted-foreground text-sm">
                   <div className="space-y-1">
-                    <div>{formatDate(lead.updatedAt)}</div>
-                    <div className="text-xs text-primary font-medium">
-                      {getRelativeTime(lead.updatedAt)}
-                    </div>
+                    <div>{lead.followUpDate ? formatDate(lead.followUpDate) : '—'}</div>
+                    {lead.updatedAt && (
+                      <div className="text-xs text-primary font-medium">
+                        {getRelativeTime(lead.updatedAt)}
+                      </div>
+                    )}
                   </div>
                 </TableCell>
                 <TableCell>

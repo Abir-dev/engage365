@@ -203,7 +203,7 @@ const AdminCreateLeadModal = ({
         passOutYear: formData.passOutYear,
         productOfInterest: formData.productOfInterest,
         followUpDate: formData.followUpDate,
-        currentStatus: formData.currentStatus,
+        currentStatus: formData.currentStatus as PrismaLeadStatus,
         remarks: formData.remarks,
         leadModifiedBy: user?.id, // Set the current user as the modifier
 
@@ -214,7 +214,7 @@ const AdminCreateLeadModal = ({
         phone: formData.contactNumber,
         company: "", // Not collected in form, can be added later
         source: formData.leadType,
-        status: formData.currentStatus,
+        // status: formData.currentStatus,
 
         // User relationships
         createdById: user?.id,

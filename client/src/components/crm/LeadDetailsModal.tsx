@@ -1,11 +1,9 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import StatusBadge from "./StatusBadge";
-import { Lead } from "./LeadCard";
+import { Lead } from "@/services/leadsService";
 
 // Extend the Lead interface to include firstName and lastName
 interface ExtendedLead extends Lead {
@@ -16,16 +14,9 @@ import {
   User, 
   Mail, 
   Phone, 
-  Building2, 
   Calendar, 
-  DollarSign, 
-  FileText, 
-  Tag, 
-  Target,
-  Edit,
-  X,
-  Clock,
-  TrendingUp
+  Tag,
+  Edit
 } from "lucide-react";
 
 interface LeadDetailsModalProps {
@@ -134,22 +125,15 @@ const LeadDetailsModal = ({
                 <div className="flex items-start space-x-4">
                   <Avatar className="h-16 w-16">
                     <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xl">
-                      {getInitials(lead.name || `${lead.firstName || ''} ${lead.lastName || ''}`.trim())}
+                      {getInitials((lead.customerName || lead.name || `${lead.firstName || ''} ${lead.lastName || ''}`.trim()))}
                     </AvatarFallback>
                   </Avatar>
                   <div className="flex-1 space-y-3">
                     <div>
-                      <h2 className="text-2xl font-bold text-foreground">{lead.name || `${lead.firstName || ''} ${lead.lastName || ''}`.trim()}</h2>
-                      <p className="text-lg text-muted-foreground">{lead.company}</p>
+                      <h2 className="text-2xl font-bold text-foreground">{lead.customerName || lead.name || `${lead.firstName || ''} ${lead.lastName || ''}`.trim()}</h2>
                     </div>
                     <div className="flex items-center space-x-3">
-                      <StatusBadge status={lead.status} />
-                      {lead.priority && (
-                        <Badge className={getPriorityColor(lead.priority)}>
-                          <Target className="h-3 w-3 mr-1" />
-                          {lead.priority.charAt(0).toUpperCase() + lead.priority.slice(1)} Priority
-                        </Badge>
-                      )}
+                      <StatusBadge status={(lead.currentStatus as any) || (lead.status as any)} />
                     </div>
                   </div>
                 </div>
@@ -172,7 +156,7 @@ const LeadDetailsModal = ({
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Email Address</p>
-                      <p className="font-medium">{lead.email}</p>
+                      <p className="font-medium">{lead.emailId || '—'}</p>
                     </div>
                   </div>
                   
@@ -182,47 +166,67 @@ const LeadDetailsModal = ({
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Phone Number</p>
-                      <p className="font-medium">{lead.phone || 'Not provided'}</p>
+                      <p className="font-medium">{lead.contactNumber || 'Not provided'}</p>
                     </div>
                   </div>
+                  {lead.alternativeNo && (
+                    <div className="flex items-center space-x-3">
+                      <div className="p-2 bg-green-100 rounded-lg">
+                        <Phone className="h-4 w-4 text-green-600" />
+                      </div>
+                      <div>
+                        <p className="text-sm text-muted-foreground">Alternate Number</p>
+                        <p className="font-medium">{lead.alternativeNo}</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-4">
-                  <div className="flex items-center space-x-3">
-                    <div className="p-2 bg-purple-100 rounded-lg">
-                      <Building2 className="h-4 w-4 text-purple-600" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Company</p>
-                      <p className="font-medium">{lead.company}</p>
-                    </div>
-                  </div>
-                  
                   <div className="flex items-center space-x-3">
                     <div className="p-2 bg-orange-100 rounded-lg">
                       <Tag className="h-4 w-4 text-orange-600" />
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Source</p>
-                      <p className="font-medium">{lead.source}</p>
+                      <p className="text-sm text-muted-foreground">Lead Type</p>
+                      <p className="font-medium">{lead.leadType || '—'}</p>
                     </div>
                   </div>
+                  {lead.productOfInterest && (
+                    <div className="flex items-center space-x-3">
+                      <div className="p-2 bg-orange-100 rounded-lg">
+                        <Tag className="h-4 w-4 text-orange-600" />
+                      </div>
+                      <div>
+                        <p className="text-sm text-muted-foreground">Product of Interest</p>
+                        <p className="font-medium">{lead.productOfInterest}</p>
+                      </div>
+                    </div>
+                  )}
+                  {(lead.education || lead.passOutYear) && (
+                    <div className="flex items-center space-x-3">
+                      <div className="p-2 bg-orange-100 rounded-lg">
+                        <Tag className="h-4 w-4 text-orange-600" />
+                      </div>
+                      <div>
+                        <p className="text-sm text-muted-foreground">Education</p>
+                        <p className="font-medium">{lead.education || '—'}{lead.passOutYear ? ` • ${lead.passOutYear}` : ''}</p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
 
-            {/* Notes Section */}
-            {lead.notes && (
+            {/* Remarks Section */}
+            {lead.remarks && (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-lg flex items-center">
-                    <FileText className="h-5 w-5 mr-2 text-primary" />
-                    Notes
-                  </CardTitle>
+                  <CardTitle className="text-lg">Remarks</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="bg-muted/30 rounded-lg p-4">
-                    <p className="text-foreground whitespace-pre-wrap">{lead.notes}</p>
+                    <p className="text-foreground whitespace-pre-wrap">{lead.remarks}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -231,45 +235,26 @@ const LeadDetailsModal = ({
 
           {/* Sidebar Information */}
           <div className="space-y-6">
-            {/* Key Metrics */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg flex items-center">
-                  <TrendingUp className="h-5 w-5 mr-2 text-primary" />
-                  Key Metrics
-                </CardTitle>
+                <CardTitle className="text-lg">Lead Info</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                {lead.value && (
-                  <div className="flex justify-between items-center p-3 bg-success/10 rounded-lg">
-                    <div className="flex items-center space-x-2">
-                      <DollarSign className="h-4 w-4 text-success" />
-                      <span className="text-sm text-muted-foreground">Est. Value</span>
-                    </div>
-                    <span className="font-bold text-success text-lg">
-                      {formatCurrency(lead.value)}
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex justify-between items-center p-3 bg-muted/30 rounded-lg">
-                  <div className="flex items-center space-x-2">
-                    <Target className="h-4 w-4 text-primary" />
-                    <span className="text-sm text-muted-foreground">Priority</span>
-                  </div>
-                  <Badge className={getPriorityColor(lead.priority || 'medium')}>
-                    {(lead.priority || 'medium').charAt(0).toUpperCase() + (lead.priority || 'medium').slice(1)}
-                  </Badge>
+              <CardContent className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Lead ID</span>
+                  <span className="font-medium">{lead.leadId || '—'}</span>
                 </div>
-
-                <div className="flex justify-between items-center p-3 bg-muted/30 rounded-lg">
-                  <div className="flex items-center space-x-2">
-                    <User className="h-4 w-4 text-primary" />
-                    <span className="text-sm text-muted-foreground">Owner</span>
-                  </div>
-                  <span className="font-medium">
-                    {lead.owner ? (typeof lead.owner === 'string' ? lead.owner : lead.owner.username) : 'Unassigned'}
-                  </span>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Date</span>
+                  <span className="font-medium">{lead.date ? new Date(lead.date).toLocaleDateString() : '—'}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Follow-up Date</span>
+                  <span className="font-medium">{lead.followUpDate ? new Date(lead.followUpDate).toLocaleDateString() : '—'}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">Current Status</span>
+                  <span className="font-medium">{(lead.currentStatus as any) || '—'}</span>
                 </div>
               </CardContent>
             </Card>
