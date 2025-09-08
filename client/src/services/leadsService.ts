@@ -5,20 +5,59 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api'
 
 export interface Lead {
   id: string;
+  
+  // New schema fields
+  leadId?: string;
+  date?: string;
+  leadModifiedBy?: string;
+  leadType?: string;
+  customerName?: string;
+  contactNumber?: string;
+  alternativeNo?: string;
+  emailId?: string;
+  education?: string;
+  passOutYear?: string;
+  productOfInterest?: string;
+  followUpDate?: string;
+  currentStatus?: LeadStatus | PrismaLeadStatus;
+  remarks?: string;
+  
+  // Legacy fields for backward compatibility
   name?: string;
   firstName?: string;
   lastName?: string;
-  email: string;
-  phone: string;
-  company: string;
-  status: LeadStatus | PrismaLeadStatus;
-  createdAt: string;
-  updatedAt: string;
-  source: string;
+  email?: string;
+  phone?: string;
+  company?: string;
+  status?: LeadStatus | PrismaLeadStatus;
+  source?: string;
   value?: number;
   priority?: 'low' | 'medium' | 'high';
   notes?: string;
-  owner?: string;
+  owner?: string | {
+    id: string;
+    username: string;
+    email: string;
+    role: string;
+  };
+  
+  // User relationships
+  createdBy?: {
+    id: string;
+    username: string;
+    email: string;
+    role: string;
+  };
+  modifiedUser?: {
+    id: string;
+    username: string;
+    email: string;
+    role: string;
+  };
+  
+  // Timestamps
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AnalyticsData {
@@ -169,8 +208,28 @@ export const fetchTeamMembers = async (): Promise<TeamMember[]> => {
 // Create a new lead
 export const createLead = async (leadData: any): Promise<Lead> => {
   try {
-    // Ensure we only send the fields the server expects
+    // Get token from sessionStorage (primary) or localStorage (fallback)
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    
+    // Send all the new schema fields to the server
     const serverData = {
+      // New schema fields
+      leadId: leadData.leadId,
+      date: leadData.date,
+      leadType: leadData.leadType,
+      customerName: leadData.customerName,
+      contactNumber: leadData.contactNumber,
+      alternativeNo: leadData.alternativeNo,
+      emailId: leadData.emailId,
+      education: leadData.education,
+      passOutYear: leadData.passOutYear,
+      productOfInterest: leadData.productOfInterest,
+      followUpDate: leadData.followUpDate,
+      currentStatus: leadData.currentStatus,
+      remarks: leadData.remarks,
+      leadModifiedBy: leadData.leadModifiedBy,
+      
+      // Legacy fields for backward compatibility
       firstName: leadData.firstName,
       lastName: leadData.lastName,
       email: leadData.email,
@@ -178,6 +237,8 @@ export const createLead = async (leadData: any): Promise<Lead> => {
       company: leadData.company,
       source: leadData.source,
       status: leadData.status,
+      
+      // Required field
       createdById: leadData.createdById
     };
 
@@ -185,7 +246,7 @@ export const createLead = async (leadData: any): Promise<Lead> => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        'Authorization': `Bearer ${token}`,
       },
       body: JSON.stringify(serverData),
     });
@@ -196,7 +257,7 @@ export const createLead = async (leadData: any): Promise<Lead> => {
     }
 
     const data = await response.json();
-    return data.lead || data;
+    return transformLead(data.lead || data);
   } catch (error) {
     console.error('Error creating lead:', error);
     throw error;

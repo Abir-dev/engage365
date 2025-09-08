@@ -10,27 +10,25 @@ datasource db {
 }
 
 model User {
-  id            String       @id @default(uuid()) @db.Uuid
-  username      String
-  email         String       @unique
-  password      String
-  role          UserRole
-  Notes         Notes[]
-  // Leads created by this user (immutable)
-  Leads         Leads[]      @relation("LeadCreatedBy")
-  // Leads accessible by this user (many-to-many)
-  accessibleLeads Leads[]    @relation("LeadsAccessibleBy")
-  SubmittedBy   CallReview[] @relation("SubbittedBy")
-  ReviewedBy    CallReview[] @relation("ReviewedBy")
-  // Leads currently owned by this user (transferable)
-  ownedLeads    Leads[]      @relation("LeadOwner")
+  id              String       @id @default(uuid()) @db.Uuid
+  username        String
+  email           String       @unique
+  password        String
+  role            UserRole
+  ReviewedBy      CallReview[] @relation("ReviewedBy")
+  SubmittedBy     CallReview[] @relation("SubbittedBy")
+  Leads           Leads[]      @relation("LeadCreatedBy")
+  modifiedLeads   Leads[]      @relation("LeadModifiedBy")
+  ownedLeads      Leads[]      @relation("LeadOwner")
+  Notes           Notes[]
+  accessibleLeads Leads[]      @relation("LeadsAccessibleBy")
 }
 
 model UserInvitation {
   id            String   @id @default(uuid()) @db.Uuid
   email         String   @unique
   role          UserRole
-  name          String // This stores the username for the invited user
+  name          String
   token         String   @unique
   encryptedData String
   expiresAt     DateTime
@@ -42,27 +40,39 @@ model UserInvitation {
 }
 
 model Leads {
-  id           String       @id @default(uuid()) @db.Uuid
-  firstName    String
-  lastName     String
-  email        String       @unique
-  phone        String
-  company      String
-  source       String
-  status       LeadStatus
-  Notes        Notes[]
-  // Original creator (immutable)
-  createdById  String       @db.Uuid
-  createdBy    User         @relation("LeadCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
-  isApproved   Boolean      @default(false)
-  // Users who can access this lead (many-to-many)
-  accessibleBy User[]       @relation("LeadsAccessibleBy")
-  CallReview   CallReview[]
-  // Current owner (transferable)
-  createdAt     DateTime? @default(now())
-  updatedAt     DateTime? @updatedAt
-  owner        User?        @relation("LeadOwner", fields: [ownerId], references: [id])
-  ownerId      String?      @db.Uuid
+  id                String       @id @default(uuid()) @db.Uuid
+  firstName         String?
+  lastName          String?
+  email             String?
+  phone             String?
+  company           String?
+  source            String?
+  status            LeadStatus?
+  createdById       String       @db.Uuid
+  isApproved        Boolean      @default(false)
+  ownerId           String?      @db.Uuid
+  createdAt         DateTime?    @default(now())
+  updatedAt         DateTime?    @updatedAt
+  alternativeNo     String?
+  contactNumber     String?
+  currentStatus     LeadStatus?
+  customerName      String?
+  date              DateTime?
+  education         String?
+  emailId           String?
+  followUpDate      DateTime?
+  leadId            String?      @unique
+  leadModifiedBy    String?      @db.Uuid
+  leadType          LeadType?
+  passOutYear       String?
+  productOfInterest String?
+  remarks           String?
+  CallReview        CallReview[]
+  createdBy         User         @relation("LeadCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+  modifiedUser      User?        @relation("LeadModifiedBy", fields: [leadModifiedBy], references: [id])
+  owner             User?        @relation("LeadOwner", fields: [ownerId], references: [id])
+  Notes             Notes[]
+  accessibleBy      User[]       @relation("LeadsAccessibleBy")
 }
 
 model Notes {
@@ -86,11 +96,11 @@ model CallReview {
   rating           Int
   remarks          String
   leadId           String           @db.Uuid
-  lead             Leads            @relation(fields: [leadId], references: [id], onDelete: Cascade)
   sumbittedById    String           @db.Uuid
-  sumbittedBy      User             @relation("SubbittedBy", fields: [sumbittedById], references: [id], onDelete: Cascade)
   reviewedById     String?          @db.Uuid
+  lead             Leads            @relation(fields: [leadId], references: [id], onDelete: Cascade)
   reviewedBy       User?            @relation("ReviewedBy", fields: [reviewedById], references: [id], onDelete: Cascade)
+  sumbittedBy      User             @relation("SubbittedBy", fields: [sumbittedById], references: [id], onDelete: Cascade)
 }
 
 enum CallType {
@@ -117,6 +127,7 @@ enum LeadStatus {
   PROMISED_TO_PAY
   CLOSED
   NEW
+  FRESH_LEAD
 }
 
 enum UserRole {
@@ -124,4 +135,15 @@ enum UserRole {
   SUB_ADMIN
   TEAM_LEAD
   EMPLOYEE
+}
+
+enum LeadType {
+  DIRECT_LEAD
+  B2B_COMPANY
+  REFERRAL_LEAD
+  WEBSITE_LEAD
+  SOCIAL_MEDIA_LEAD
+  COLD_CALL
+  B2C_STUDENT
+  B2B_STUDENT
 }
