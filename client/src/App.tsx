@@ -386,7 +386,7 @@ const AppContent = () => {
   // Convert user role from context to match the expected format
   // Note: UserContext normalizes roles by converting underscores to hyphens
   const roleMapping: Record<string, "admin" | "team_lead" | "employee"> = {
-    admin: "admin",
+    ADMIN: "admin",
     "TEAM-LEAD": "team_lead",
     "sub-admin": "admin", // Treat sub_admin as admin for now
     employee: "employee",
