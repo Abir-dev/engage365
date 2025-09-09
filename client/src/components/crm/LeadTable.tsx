@@ -233,6 +233,7 @@ const LeadTable = ({
               <TableHead>Phone</TableHead>
               <TableHead>Lead Type</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead>Owner</TableHead>
               <TableHead>Follow-up</TableHead>
               <TableHead className="w-12"></TableHead>
             </TableRow>
@@ -282,6 +283,22 @@ const LeadTable = ({
                 </TableCell>
                 <TableCell>
                   <StatusBadge status={lead.currentStatus || lead.status} />
+                </TableCell>
+                <TableCell className="text-muted-foreground text-sm">
+                  {lead.owner ? (
+                    <div className="flex items-center space-x-1">
+                      <Users className="h-3 w-3" />
+                      <span>
+                        {typeof lead.owner === "object" && lead.owner !== null
+                          ? lead.owner.username
+                          : typeof lead.owner === "string"
+                          ? lead.owner
+                          : "—"}
+                      </span>
+                    </div>
+                  ) : (
+                    "—"
+                  )}
                 </TableCell>
                 <TableCell className="text-muted-foreground text-sm">
                   <div className="space-y-1">

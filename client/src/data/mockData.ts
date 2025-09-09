@@ -9,7 +9,12 @@ export const mockLeads: Lead[] = [
     phone: "+1 (555) 123-4567",
     company: "TechCorp Solutions",
     status: "qualified",
-    owner: "John Smith",
+    owner: {
+      id: "tl-1",
+      username: "John Smith",
+      email: "john@leadflow.com",
+      role: "team_lead"
+    },
     createdAt: "2024-01-15T10:30:00Z",
     updatedAt: "2024-01-20T14:45:00Z",
     source: "Website Form",
@@ -24,7 +29,12 @@ export const mockLeads: Lead[] = [
     phone: "+1 (555) 234-5678",
     company: "InnovateTech Inc",
     status: "contacted",
-    owner: "Emily Davis",
+    owner: {
+      id: "emp-1",
+      username: "Emily Davis",
+      email: "emily@leadflow.com",
+      role: "employee"
+    },
     createdAt: "2024-01-18T09:15:00Z",
     updatedAt: "2024-01-19T16:20:00Z",
     source: "LinkedIn",
@@ -53,7 +63,12 @@ export const mockLeads: Lead[] = [
     phone: "+1 (555) 456-7890",
     company: "MegaCorp Industries",
     status: "lost",
-    owner: "John Smith",
+    owner: {
+      id: "tl-1",
+      username: "John Smith",
+      email: "john@leadflow.com",
+      role: "team_lead"
+    },
     createdAt: "2024-01-10T08:30:00Z",
     updatedAt: "2024-01-25T10:15:00Z",
     source: "Cold Call",
@@ -82,7 +97,12 @@ export const mockLeads: Lead[] = [
     phone: "+1 (555) 678-9012",
     company: "HealthTech Systems", 
     status: "contacted",
-    owner: "Emily Davis",
+    owner: {
+      id: "emp-1",
+      username: "Emily Davis",
+      email: "emily@leadflow.com",
+      role: "employee"
+    },
     createdAt: "2024-01-19T15:20:00Z",
     updatedAt: "2024-01-24T09:30:00Z",
     source: "Website Form",
@@ -97,7 +117,12 @@ export const mockLeads: Lead[] = [
     phone: "+1 (555) 789-0123",
     company: "EduTech Foundation",
     status: "qualified",
-    owner: "John Smith", 
+    owner: {
+      id: "tl-1",
+      username: "John Smith",
+      email: "john@leadflow.com",
+      role: "team_lead"
+    }, 
     createdAt: "2024-01-16T12:10:00Z",
     updatedAt: "2024-01-21T17:00:00Z",
     source: "Email Campaign",

@@ -31,6 +31,22 @@ router.get('/', async (req, res) => {
             role: true
           }
         },
+        owner: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },
+        modifiedUser: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },
         Notes: {
           include: {
             createdBy: {
@@ -423,6 +439,9 @@ router.put('/:id', async (req, res) => {
     // Prepare update data - only include fields that are provided and not undefined
     const updateData: any = {};
     
+    // Always set leadModifiedBy to the current user making the update
+    updateData.leadModifiedBy = userId;
+    
     // New schema fields
     if (leadId !== undefined) updateData.leadId = leadId;
     if (date !== undefined) updateData.date = date ? new Date(date) : null;
@@ -437,7 +456,6 @@ router.put('/:id', async (req, res) => {
     if (followUpDate !== undefined) updateData.followUpDate = followUpDate ? new Date(followUpDate) : null;
     if (currentStatus !== undefined) updateData.currentStatus = currentStatus;
     if (remarks !== undefined) updateData.remarks = remarks;
-    if (leadModifiedBy !== undefined) updateData.leadModifiedBy = leadModifiedBy;
     
     // Legacy fields for backward compatibility
     if (firstName !== undefined) updateData.firstName = firstName;
@@ -585,10 +603,18 @@ router.delete('/:id', async (req, res) => {
 router.patch('/:id/approve', async (req, res) => {
   try {
     const { id } = req.params;
+    const { userId } = req.query;
+
+    if (!userId || typeof userId !== 'string') {
+      return res.status(400).json({ error: 'UserId is required' });
+    }
 
     const updatedLead = await prisma.leads.update({
       where: { id },
-      data: { isApproved: true },
+      data: { 
+        isApproved: true,
+        leadModifiedBy: userId
+      },
       include: {
         createdBy: {
           select: {
@@ -759,9 +785,15 @@ router.post('/assign', async (req, res) => {
       where: {
         id: { in: leadIds }
       },
-      select: {
-        id: true,
-        ownerId: true,
+      include: {
+        owner: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },
         accessibleBy: {
           select: { id: true, username: true }
         }
@@ -770,7 +802,7 @@ router.post('/assign', async (req, res) => {
 
     logger.info(`Assignment verification: ${updatedLeads.length} leads updated`);
     updatedLeads.forEach(lead => {
-      logger.info(`Lead ${lead.id}: owner=${lead.ownerId}, accessibleBy=${lead.accessibleBy.map(u => u.username).join(', ')}`);
+      logger.info(`Lead ${lead.id}: owner=${lead.owner?.username || 'None'} (${lead.ownerId}), accessibleBy=${lead.accessibleBy.map(u => u.username).join(', ')}`);
     });
 
     // Count successful assignments
@@ -800,6 +832,12 @@ router.post('/assign', async (req, res) => {
         leads: updatedLeads.map(lead => ({
           id: lead.id,
           ownerId: lead.ownerId,
+          owner: lead.owner ? {
+            id: lead.owner.id,
+            username: lead.owner.username,
+            email: lead.owner.email,
+            role: lead.owner.role
+          } : null,
           accessibleBy: lead.accessibleBy.map(u => u.username)
         }))
       }

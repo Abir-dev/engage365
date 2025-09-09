@@ -16,7 +16,9 @@ import {
   Phone, 
   Calendar, 
   Tag,
-  Edit
+  Edit,
+  Users,
+  UserCheck
 } from "lucide-react";
 
 interface LeadDetailsModalProps {
@@ -256,14 +258,53 @@ const LeadDetailsModal = ({
                   <span className="text-sm text-muted-foreground">Current Status</span>
                   <span className="font-medium">{(lead.currentStatus as any) || '—'}</span>
                 </div>
+                
+                {/* Owner Information */}
+                {lead.owner && (
+                  <div className="flex items-center justify-between pt-2 border-t border-border">
+                    <div className="flex items-center space-x-2">
+                      <Users className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm text-muted-foreground">Owner</span>
+                    </div>
+                    <span className="font-medium text-primary">
+                      {typeof lead.owner === 'string' ? lead.owner : (lead.owner as any).username}
+                    </span>
+                  </div>
+                )}
+                
+                {/* Last Modified By Information */}
+                {lead.modifiedUser && (
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <UserCheck className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm text-muted-foreground">Last Modified By</span>
+                    </div>
+                    <span className="font-medium text-primary">
+                      {lead.modifiedUser.username}
+                    </span>
+                  </div>
+                )}
+                
+                {/* Created By Information */}
+                {lead.createdBy && (
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <User className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm text-muted-foreground">Created By</span>
+                    </div>
+                    <span className="font-medium text-primary">
+                      {lead.createdBy.username}
+                    </span>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
             {/* Timeline */}
-            {/* <Card>
+            <Card>
               <CardHeader>
                 <CardTitle className="text-lg flex items-center">
-                  <Clock className="h-5 w-5 mr-2 text-primary" />
+                  <Calendar className="h-5 w-5 mr-2 text-primary" />
                   Timeline
                 </CardTitle>
               </CardHeader>
@@ -275,10 +316,13 @@ const LeadDetailsModal = ({
                       <p className="text-sm font-medium">Last Updated</p>
                       <p className="text-xs text-muted-foreground">{formatDate(lead.updatedAt)}</p>
                       <p className="text-xs text-muted-foreground">{getTimeSince(lead.updatedAt)}</p>
+                      {lead.modifiedUser && (
+                        <p className="text-xs text-primary font-medium">by {lead.modifiedUser.username}</p>
+                      )}
                     </div>
                   </div>
                   
-                  <Separator />
+                  <div className="border-t border-border my-2"></div>
                   
                   <div className="flex items-start space-x-3">
                     <div className="w-2 h-2 bg-muted-foreground rounded-full mt-2"></div>
@@ -286,11 +330,14 @@ const LeadDetailsModal = ({
                       <p className="text-sm font-medium">Created</p>
                       <p className="text-xs text-muted-foreground">{formatDate(lead.createdAt)}</p>
                       <p className="text-xs text-muted-foreground">{getTimeSince(lead.createdAt)}</p>
+                      {lead.createdBy && (
+                        <p className="text-xs text-primary font-medium">by {lead.createdBy.username}</p>
+                      )}
                     </div>
                   </div>
                 </div>
               </CardContent>
-            </Card> */}
+            </Card>
 
             {/* Quick Actions */}
             {/* <Card>

@@ -93,7 +93,10 @@ const transformLead = (lead: any): Lead => {
       username: lead.createdBy.username,
       email: lead.createdBy.email,
       role: lead.createdBy.role
-    } : undefined)
+    } : undefined),
+    // Preserve modifiedUser and createdBy from API response
+    modifiedUser: lead.modifiedUser,
+    createdBy: lead.createdBy
   };
 };
 

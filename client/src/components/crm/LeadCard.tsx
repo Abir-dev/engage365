@@ -159,7 +159,10 @@ const LeadCard = ({ lead, onEdit, onViewDetails, onStatusChange, showActions = t
             <span>Created {formatDate(lead.createdAt)}</span>
           </div>
           {lead.owner && (
-            <span>Owned by {typeof lead.owner === 'string' ? lead.owner : (lead.owner as any).username}</span>
+            <div className="flex items-center space-x-1">
+              <User className="h-3 w-3" />
+              <span>Owner: {typeof lead.owner === 'string' ? lead.owner : (lead.owner as any).username}</span>
+            </div>
           )}
         </div>
 
