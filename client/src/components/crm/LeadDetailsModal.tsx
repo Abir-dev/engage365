@@ -18,7 +18,8 @@ import {
   Tag,
   Edit,
   Users,
-  UserCheck
+  UserCheck,
+  ArrowRight
 } from "lucide-react";
 
 interface LeadDetailsModalProps {
@@ -241,103 +242,70 @@ const LeadDetailsModal = ({
               <CardHeader>
                 <CardTitle className="text-lg">Lead Info</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Lead ID</span>
-                  <span className="font-medium">{lead.leadId || '—'}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Date</span>
-                  <span className="font-medium">{lead.date ? new Date(lead.date).toLocaleDateString() : '—'}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Follow-up Date</span>
-                  <span className="font-medium">{lead.followUpDate ? new Date(lead.followUpDate).toLocaleDateString() : '—'}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-muted-foreground">Current Status</span>
-                  <span className="font-medium">{(lead.currentStatus as any) || '—'}</span>
-                </div>
-                
-                {/* Owner Information */}
-                {lead.owner && (
-                  <div className="flex items-center justify-between pt-2 border-t border-border">
-                    <div className="flex items-center space-x-2">
-                      <Users className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm text-muted-foreground">Owner</span>
-                    </div>
-                    <span className="font-medium text-primary">
-                      {typeof lead.owner === 'string' ? lead.owner : (lead.owner as any).username}
-                    </span>
-                  </div>
-                )}
-                
-                {/* Last Modified By Information */}
-                {lead.modifiedUser && (
+              <CardContent className="space-y-4">
+                <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <UserCheck className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm text-muted-foreground">Last Modified By</span>
-                    </div>
-                    <span className="font-medium text-primary">
-                      {lead.modifiedUser.username}
-                    </span>
+                    <span className="text-sm text-muted-foreground">Lead ID</span>
+                    <span className="font-medium">{lead.leadId || '—'}</span>
                   </div>
-                )}
-                
-                {/* Created By Information */}
-                {lead.createdBy && (
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <User className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm text-muted-foreground">Created By</span>
-                    </div>
-                    <span className="font-medium text-primary">
-                      {lead.createdBy.username}
-                    </span>
+                    <span className="text-sm text-muted-foreground">Date</span>
+                    <span className="font-medium">{lead.date ? new Date(lead.date).toLocaleDateString() : '—'}</span>
                   </div>
-                )}
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Follow-up Date</span>
+                    <span className="font-medium">{lead.followUpDate ? new Date(lead.followUpDate).toLocaleDateString() : '—'}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Current Status</span>
+                    <span className="font-medium">{(lead.currentStatus as any) || '—'}</span>
+                  </div>
+                </div>
+                
+                {/* User Information Section */}
+                <div className="pt-3 border-t border-border space-y-3">
+                  {/* Owner Information */}
+                  {lead.owner && (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <Users className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm text-muted-foreground">Owner</span>
+                      </div>
+                      <span className="font-medium text-primary">
+                        {typeof lead.owner === 'string' ? lead.owner : (lead.owner as any).username}
+                      </span>
+                    </div>
+                  )}
+                  
+                  {/* Last Modified By Information */}
+                  {lead.modifiedUser && (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <UserCheck className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm text-muted-foreground">Last Modified By</span>
+                      </div>
+                      <span className="font-medium text-primary">
+                        {lead.modifiedUser.username}
+                      </span>
+                    </div>
+                  )}
+                  
+                  {/* Created By Information */}
+                  {lead.createdBy && (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <User className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm text-muted-foreground">Created By</span>
+                      </div>
+                      <span className="font-medium text-primary">
+                        {lead.createdBy.username}
+                      </span>
+                    </div>
+                  )}
+                </div>
               </CardContent>
             </Card>
 
-            {/* Timeline */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center">
-                  <Calendar className="h-5 w-5 mr-2 text-primary" />
-                  Timeline
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-3">
-                  <div className="flex items-start space-x-3">
-                    <div className="w-2 h-2 bg-primary rounded-full mt-2"></div>
-                    <div>
-                      <p className="text-sm font-medium">Last Updated</p>
-                      <p className="text-xs text-muted-foreground">{formatDate(lead.updatedAt)}</p>
-                      <p className="text-xs text-muted-foreground">{getTimeSince(lead.updatedAt)}</p>
-                      {lead.modifiedUser && (
-                        <p className="text-xs text-primary font-medium">by {lead.modifiedUser.username}</p>
-                      )}
-                    </div>
-                  </div>
-                  
-                  <div className="border-t border-border my-2"></div>
-                  
-                  <div className="flex items-start space-x-3">
-                    <div className="w-2 h-2 bg-muted-foreground rounded-full mt-2"></div>
-                    <div>
-                      <p className="text-sm font-medium">Created</p>
-                      <p className="text-xs text-muted-foreground">{formatDate(lead.createdAt)}</p>
-                      <p className="text-xs text-muted-foreground">{getTimeSince(lead.createdAt)}</p>
-                      {lead.createdBy && (
-                        <p className="text-xs text-primary font-medium">by {lead.createdBy.username}</p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
 
             {/* Quick Actions */}
             {/* <Card>
@@ -378,6 +346,54 @@ const LeadDetailsModal = ({
             </Card> */}
           </div>
         </div>
+
+        {/* Full-Width Timeline */}
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center">
+              <Calendar className="h-5 w-5 mr-2 text-primary" />
+              Timeline
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between">
+              {/* Created Event */}
+              <div className="flex flex-col items-center text-center flex-1">
+                <div className="w-4 h-4 bg-muted-foreground rounded-full mb-3"></div>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Created</p>
+                  <p className="text-xs text-muted-foreground">{formatDate(lead.createdAt)}</p>
+                  <p className="text-xs text-muted-foreground">{getTimeSince(lead.createdAt)}</p>
+                  {lead.createdBy && (
+                    <p className="text-xs text-primary font-medium">by {lead.createdBy.username}</p>
+                  )}
+                </div>
+              </div>
+              
+              {/* Arrow and Connecting Line */}
+              <div className="flex items-center justify-center flex-1 px-8">
+                <div className="flex-1 h-px bg-border relative">
+                  <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+                    <ArrowRight className="h-4 w-4 text-primary" />
+                  </div>
+                </div>
+              </div>
+              
+              {/* Last Updated Event */}
+              <div className="flex flex-col items-center text-center flex-1">
+                <div className="w-4 h-4 bg-primary rounded-full mb-3"></div>
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Last Updated</p>
+                  <p className="text-xs text-muted-foreground">{formatDate(lead.updatedAt)}</p>
+                  <p className="text-xs text-muted-foreground">{getTimeSince(lead.updatedAt)}</p>
+                  {lead.modifiedUser && (
+                    <p className="text-xs text-primary font-medium">by {lead.modifiedUser.username}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </DialogContent>
     </Dialog>
   );
