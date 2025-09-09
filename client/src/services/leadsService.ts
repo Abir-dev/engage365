@@ -312,10 +312,13 @@ export const updateLead = async (leadId: string, updatedData: Partial<Lead>, use
 };
 
 // Approve a lead
-export const approveLead = async (leadId: string): Promise<void> => {
+export const approveLead = async (leadId: string, userId: string): Promise<void> => {
   try {
     const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
-    const response = await fetch(`${API_BASE_URL}/leads/${leadId}/approve?userId=${encodeURIComponent(localStorage.getItem('userId') || '')}`, {
+    const url = `${API_BASE_URL}/leads/${leadId}/approve?userId=${encodeURIComponent(userId)}`;
+    console.log('Approving lead with URL:', url, 'userId:', userId);
+    
+    const response = await fetch(url, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',

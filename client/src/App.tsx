@@ -189,7 +189,8 @@ const AppContent = () => {
 
   const handleApproveLead = async (leadId: string) => {
     try {
-      await approveLead(leadId);
+      console.log('Approving lead:', leadId, 'with user ID:', user?.id);
+      await approveLead(leadId, user?.id || '');
       
       // Update local state immediately for better UX
       setLeads((prev) =>
