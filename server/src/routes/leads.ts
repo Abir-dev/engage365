@@ -1,9 +1,8 @@
 import express from 'express';
-import { PrismaClient } from '../generated/prisma';
+import prisma from '../config/prisma';
 import logger from '../logger/logger';
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 // GET /api/leads - Get all leads (filtered by user)
 router.get('/', async (req, res) => {
@@ -208,6 +207,15 @@ router.post('/', async (req, res) => {
     if (!createdById) {
       return res.status(400).json({ error: 'createdById is required' });
     }
+    
+    // Additional validation for bulk imports
+    if (!customerName && !firstName) {
+      return res.status(400).json({ error: 'Customer name or first name is required' });
+    }
+    
+    if (!contactNumber && !phone) {
+      return res.status(400).json({ error: 'Contact number or phone is required' });
+    }
 
     // Check if user exists
     const user = await prisma.user.findUnique({
@@ -228,13 +236,102 @@ router.post('/', async (req, res) => {
       adminIds = admins.map(admin => admin.id);
     }
 
+    // Helper function to safely parse dates
+    const parseDate = (dateValue: any) => {
+      if (!dateValue) return null;
+      if (typeof dateValue === 'string') {
+        const parsed = new Date(dateValue);
+        if (isNaN(parsed.getTime())) {
+          logger.warn(`Invalid date string: ${dateValue}, using current date`);
+          return new Date();
+        }
+        return parsed;
+      }
+      return dateValue;
+    };
+
+    // Helper function to validate and map lead types
+    const validateLeadType = (leadType: any): string | null => {
+      if (!leadType) return null;
+      
+      const validTypes = [
+        'DIRECT_LEAD', 'REFERRAL_LEAD', 'WEBSITE_LEAD', 'SOCIAL_MEDIA_LEAD',
+        'COLD_CALL', 'B2C_STUDENT', 'B2B_COMPANY', 'B2B_STUDENT'
+      ];
+      
+      const typeStr = leadType.toString().toUpperCase().replace(/[^A-Z0-9]/g, "_");
+      
+      // Map common variations
+      const typeMap: Record<string, string> = {
+        "B2C_STUDENT": "B2C_STUDENT",
+        "B2C_STUDENTS": "B2C_STUDENT", 
+        "B2B_COMPANY": "B2B_COMPANY",
+        "B2B_COMPANIES": "B2B_COMPANY",
+        "B2B_STUDENT": "B2B_STUDENT",
+        "B2B_STUDENTS": "B2B_STUDENT",
+        "SOCIAL_MEDIA": "SOCIAL_MEDIA_LEAD",
+        "SOCIAL_MEDIA_LEAD": "SOCIAL_MEDIA_LEAD",
+        "WEBSITE": "WEBSITE_LEAD",
+        "WEBSITE_LEAD": "WEBSITE_LEAD",
+        "REFERRAL": "REFERRAL_LEAD",
+        "REFERRAL_LEAD": "REFERRAL_LEAD",
+        "COLD_CALL": "COLD_CALL",
+        "DIRECT": "DIRECT_LEAD",
+        "DIRECT_LEAD": "DIRECT_LEAD"
+      };
+      
+      const mappedType = typeMap[typeStr] || typeStr;
+      return validTypes.includes(mappedType) ? mappedType : null;
+    };
+
+    // Helper function to validate and map status
+    const validateStatus = (status: any): string | null => {
+      if (!status) return null;
+      
+      const validStatuses = [
+        'CALL_AGAIN', 'LATER', 'NOT_ATTENDED', 'ALREADY_CONTACTED',
+        'ATTENDED', 'IN_PIPELINE', 'DO_NOT_PICKUP', 'PROMISED_TO_PAY',
+        'CLOSED', 'NEW', 'FRESH_LEAD'
+      ];
+      
+      const statusStr = status.toString().toUpperCase().replace(/[^A-Z0-9]/g, "_");
+      
+      const statusMap: Record<string, string> = {
+        "FRESH_LEAD": "FRESH_LEAD",
+        "NEW": "NEW",
+        "CALL_AGAIN": "CALL_AGAIN",
+        "LATER": "LATER",
+        "NOT_ATTENDED": "NOT_ATTENDED",
+        "ALREADY_CONTACTED": "ALREADY_CONTACTED",
+        "ATTENDED": "ATTENDED",
+        "IN_PIPELINE": "IN_PIPELINE",
+        "DO_NOT_PICKUP": "DO_NOT_PICKUP",
+        "PROMISED_TO_PAY": "PROMISED_TO_PAY",
+        "CLOSED": "CLOSED"
+      };
+      
+      const mappedStatus = statusMap[statusStr] || statusStr;
+      return validStatuses.includes(mappedStatus) ? mappedStatus : null;
+    };
+
+    // Log the data being sent to Prisma for debugging
+    logger.info("Creating lead with data:", {
+      leadId, date, leadType, customerName, contactNumber, alternativeNo, 
+      emailId, education, passOutYear, productOfInterest, followUpDate, 
+      currentStatus, remarks, leadModifiedBy, firstName, lastName, email, 
+      phone, company, source, status, createdById
+    });
+    
+    // Log the full request body for debugging
+    logger.info("Full request body:", JSON.stringify(req.body, null, 2));
+
     // Create the lead with new schema fields
     const lead = await prisma.leads.create({
       data: {
         // New schema fields
         leadId: leadId || null,
-        date: date ? new Date(date) : null,
-        leadType: leadType || null,
+        date: parseDate(date),
+        leadType: validateLeadType(leadType),
         customerName: customerName || null,
         contactNumber: contactNumber || null,
         alternativeNo: alternativeNo || null,
@@ -242,8 +339,8 @@ router.post('/', async (req, res) => {
         education: education || null,
         passOutYear: passOutYear || null,
         productOfInterest: productOfInterest || null,
-        followUpDate: followUpDate ? new Date(followUpDate) : null,
-        currentStatus: currentStatus || 'FRESH_LEAD',
+        followUpDate: parseDate(followUpDate),
+        currentStatus: validateStatus(currentStatus) || 'FRESH_LEAD',
         remarks: remarks || null,
         leadModifiedBy: leadModifiedBy || null,
         
@@ -253,8 +350,8 @@ router.post('/', async (req, res) => {
         email: email || emailId || null,
         phone: phone || contactNumber || null,
         company: company || null,
-        source: source || leadType || null,
-        status: status || currentStatus || 'FRESH_LEAD',
+        source: source || validateLeadType(leadType) || null,
+        status: validateStatus(status) || validateStatus(currentStatus) || 'FRESH_LEAD',
         
         // Required relationships
         createdById,
@@ -304,7 +401,18 @@ router.post('/', async (req, res) => {
     res.status(201).json({ lead });
   } catch (error) {
     logger.error("Error in createLead controller:", error);
-    res.status(500).json({ error: "Failed to create lead" });
+    console.error("Detailed error:", error);
+    
+    // Provide more detailed error information
+    let errorMessage = "Failed to create lead";
+    if (error instanceof Error) {
+      errorMessage = error.message;
+    }
+    
+    res.status(500).json({ 
+      error: errorMessage,
+      details: error instanceof Error ? error.stack : String(error)
+    });
   }
 });
 
@@ -447,6 +555,20 @@ router.put('/:id', async (req, res) => {
       return res.status(403).json({ error: 'Access denied to this lead' });
     }
 
+    // Helper function to safely parse dates
+    const parseDate = (dateValue: any) => {
+      if (!dateValue) return null;
+      if (typeof dateValue === 'string') {
+        const parsed = new Date(dateValue);
+        if (isNaN(parsed.getTime())) {
+          logger.warn(`Invalid date string: ${dateValue}, using current date`);
+          return new Date();
+        }
+        return parsed;
+      }
+      return dateValue;
+    };
+
     // Prepare update data - only include fields that are provided and not undefined
     const updateData: any = {};
     
@@ -455,7 +577,7 @@ router.put('/:id', async (req, res) => {
     
     // New schema fields
     if (leadId !== undefined) updateData.leadId = leadId;
-    if (date !== undefined) updateData.date = date ? new Date(date) : null;
+    if (date !== undefined) updateData.date = parseDate(date);
     if (leadType !== undefined) updateData.leadType = leadType;
     if (customerName !== undefined) updateData.customerName = customerName;
     if (contactNumber !== undefined) updateData.contactNumber = contactNumber;
@@ -464,7 +586,7 @@ router.put('/:id', async (req, res) => {
     if (education !== undefined) updateData.education = education;
     if (passOutYear !== undefined) updateData.passOutYear = passOutYear;
     if (productOfInterest !== undefined) updateData.productOfInterest = productOfInterest;
-    if (followUpDate !== undefined) updateData.followUpDate = followUpDate ? new Date(followUpDate) : null;
+    if (followUpDate !== undefined) updateData.followUpDate = parseDate(followUpDate);
     if (currentStatus !== undefined) updateData.currentStatus = currentStatus;
     if (remarks !== undefined) updateData.remarks = remarks;
     

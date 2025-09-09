@@ -57,12 +57,11 @@ const EmployeeDashboard = ({
   console.log("Debug - All leads:", leads);
   console.log("Debug - Current user:", currentUser);
 
-  // Filter leads assigned to current user
-  // For now, show all leads since the backend already filters by accessibleBy
+  // Filter leads created by current user
   const myLeads = leads.filter((lead) => {
-    // The backend API already filters by accessibleBy relationship
-    // So all returned leads should be accessible to the current user
-    return true;
+    // Filter by createdBy to show only leads created by this employee
+    const createdById = lead.createdBy?.id;
+    return createdById === currentUser?.id;
   });
 
   console.log("Debug - My leads:", myLeads);

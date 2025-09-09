@@ -350,6 +350,26 @@ const AppContent = () => {
     });
   };
 
+  const handleRefreshLeads = async () => {
+    if (!user) return;
+    
+    try {
+      setIsLoadingData(true);
+      const leadsData = user.role === "ADMIN" ? await fetchAllLeads() : await fetchLeads(user.id);
+      setLeads(leadsData);
+      console.log("Leads refreshed successfully");
+    } catch (error) {
+      console.error("Error refreshing leads:", error);
+      toast({
+        title: "Error",
+        description: "Failed to refresh leads data.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingData(false);
+    }
+  };
+
   // Use fetched analytics or calculate from leads
   const calculatedAnalytics = {
     totalLeads: leads.length,
@@ -490,6 +510,7 @@ const AppContent = () => {
               onCreateEmployee={handleCreateEmployee}
               onAssignLeads={handleAssignLeads}
               onDeleteLead={handleDeleteLead}
+              onRefreshLeads={handleRefreshLeads}
             />
           )}
 

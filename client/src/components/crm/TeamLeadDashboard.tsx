@@ -63,8 +63,9 @@ const TeamLeadDashboard = ({
     return ownerId === currentUser.id;
   });
   const myLeads = leads.filter(lead => {
-    const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
-    return ownerId === currentUser?.id;
+    // Filter by createdBy instead of owner to show only leads created by this team lead
+    const createdById = lead.createdBy?.id;
+    return createdById === currentUser?.id;
   });
 
   const teamStats = {

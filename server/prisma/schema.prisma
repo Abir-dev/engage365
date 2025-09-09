@@ -61,7 +61,7 @@ model Leads {
   education         String?
   emailId           String?
   followUpDate      DateTime?
-  leadId            String?      
+  leadId            String?
   leadModifiedBy    String?      @db.Uuid
   leadType          LeadType?
   passOutYear       String?
@@ -139,11 +139,11 @@ enum UserRole {
 
 enum LeadType {
   DIRECT_LEAD
-  B2B_COMPANY
   REFERRAL_LEAD
   WEBSITE_LEAD
   SOCIAL_MEDIA_LEAD
   COLD_CALL
   B2C_STUDENT
+  B2B_COMPANY
   B2B_STUDENT
 }

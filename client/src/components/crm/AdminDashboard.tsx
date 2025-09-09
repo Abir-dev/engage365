@@ -45,6 +45,8 @@ import {
   Edit,
 } from "lucide-react";
 import RefreshButton from "@/components/common/RefreshButton";
+import ExtractFromSheetModal from "./ExtractFromSheetModal";
+import { FileSpreadsheet } from "lucide-react";
 
 // Define AnalyticsData type
 interface AnalyticsData {
@@ -76,6 +78,7 @@ interface AdminDashboardProps {
     notes?: string
   ) => Promise<void>;
   onDeleteLead?: (leadId: string) => void;
+  onRefreshLeads?: () => Promise<void>;
 }
 
 const AdminDashboard = ({
@@ -92,6 +95,7 @@ const AdminDashboard = ({
   onCreateEmployee,
   onAssignLeads,
   onDeleteLead,
+  onRefreshLeads,
 }: AdminDashboardProps) => {
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
   const [assigneeId, setAssigneeId] = useState<string>("");
@@ -107,6 +111,7 @@ const AdminDashboard = ({
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [leadToDelete, setLeadToDelete] = useState<Lead | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showExtractModal, setShowExtractModal] = useState(false);
 
   const pendingLeads = leads.filter((lead) => lead.isApproved === false);
   const recentActivity = leads
@@ -268,6 +273,13 @@ const AdminDashboard = ({
           >
             <Plus className="h-4 w-4 mr-2" />
             Create Lead
+          </Button>
+          <Button
+            onClick={() => setShowExtractModal(true)}
+            className="gradient-primary text-white"
+          >
+            <FileSpreadsheet className="h-4 w-4 mr-2" />
+            Extract from sheet
           </Button>
           <CreateEmployeeModal onCreateEmployee={onCreateEmployee} />
         </div>
@@ -514,6 +526,23 @@ const AdminDashboard = ({
         onAssignLeads={handleAssignLeads}
         userRole="admin"
         isSubmitting={isSubmitting}
+      />
+
+      <ExtractFromSheetModal
+        isOpen={showExtractModal}
+        onClose={() => setShowExtractModal(false)}
+        onImported={async (newLeads) => {
+          console.log("Imported leads:", newLeads.length);
+          // Refresh the leads data from the server
+          if (onRefreshLeads) {
+            try {
+              await onRefreshLeads();
+              console.log("Leads refreshed successfully after import");
+            } catch (error) {
+              console.error("Failed to refresh leads after import:", error);
+            }
+          }
+        }}
       />
 
       {/* Delete Confirmation Dialog */}
