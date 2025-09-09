@@ -860,33 +860,40 @@ router.post('/assign', async (req, res) => {
           
           // Prepare the disconnect operation for users with the same role
           const disconnectOperations = existingUsersWithSameRole.map(user => ({ id: user.id }));
+          console.log("disconnectOperations", disconnectOperations, assignee.role);
+          logger.info("disconnectOperations: ", disconnectOperations, assignee.role);
           
           // Check if the assignee is already in accessibleBy
           const isAlreadyAccessible = existingLead.accessibleBy.some(user => user.id === assigneeId);
           
-          if (isAlreadyAccessible) {
-            logger.info(`User ${assigneeId} already has access to lead ${leadId}, updating owner only`);
-            await tx.leads.update({
-              where: { id: leadId },
-              data: {
-                ownerId: assigneeId
-              }
-            });
-          } else {
+          // if (isAlreadyAccessible) {
+          //   logger.info(`User ${assigneeId} already has access to lead ${leadId}, updating owner only`);
+          //   await tx.leads.update({
+          //     where: { id: leadId },
+          //     data: {
+          //       ownerId: assigneeId
+          //     }
+          //   });
+          // } else {
             logger.info(`Adding user ${assigneeId} to accessibleBy for lead ${leadId} and removing existing ${assignee.role} users`);
+            
+            // First disconnect all users with the same role, then connect the new assignee
+            const disconnectUserIds = existingUsersWithSameRole.map(user => user.id);
+            console.log("Disconnecting users with IDs:", disconnectUserIds, "for role:", assignee.role);
+            logger.info("Disconnecting users with IDs:", disconnectUserIds, "for role:", assignee.role);
             
             // Remove existing users with the same role and add the new assignee
             await tx.leads.update({
               where: { id: leadId },
               data: {
                 accessibleBy: {
-                  disconnect: disconnectOperations,
+                  disconnect: disconnectUserIds.map(id => ({ id })),
                   connect: { id: assigneeId }
                 },
                 ownerId: assigneeId
               }
             });
-          }
+          // }
           
           assignmentResults.push({
             leadId,

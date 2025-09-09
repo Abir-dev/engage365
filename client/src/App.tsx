@@ -140,7 +140,7 @@ const AppContent = () => {
         }
 
         // Fetch team members for team lead and admin
-        if (user.role === "ADMIN" || user.role === "TEAM-LEAD") {
+        if (user.role === "ADMIN" || user.role === "TEAM-LEAD" || user.role === "EMPLOYEE") {
           try {
             const teamMembersData = await fetchTeamMembers();
             setTeamMembers(teamMembersData);
