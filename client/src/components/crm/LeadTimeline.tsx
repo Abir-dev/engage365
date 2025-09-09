@@ -7,6 +7,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { RefreshCw, User, Building2, Mail, Phone, Calendar, Clock, CheckCircle, XCircle, AlertCircle } from "lucide-react";
 import { Lead } from "./LeadCard";
 import StatusBadge from "./StatusBadge";
+import RefreshButton from "../common/RefreshButton";
 
 interface TimelineEvent {
   id: string;
@@ -210,15 +211,17 @@ const LeadTimeline = ({
               Last updated: {formatTimestamp(lastRefresh.toISOString())}
             </span>
             {showRefreshButton && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleRefresh}
-                disabled={isRefreshing}
-                className="h-8 w-8 p-0"
-              >
-                <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-              </Button>
+              // <Button
+              //   variant="outline"
+              //   size="sm"
+              //   onClick={handleRefresh}
+              //   disabled={isRefreshing}
+              //   className="h-8 w-8 p-0"
+              // >
+              //   <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+              // </Button>
+
+              <RefreshButton />
             )}
           </div>
         </div>
