@@ -16,12 +16,12 @@ import RefreshButton from "@/components/common/RefreshButton";
 
 interface EmployeeDashboardProps {
   leads: Lead[];
-  currentUser: any;
+  currentUser: { name: string; id: string; email?: string };
   onRequestLead?: () => void;
   onViewLead?: (lead: Lead) => void;
   onEditLead?: (lead: Lead) => void;
   onUpdateLead?: (leadId: string, updatedData: Partial<Lead>) => Promise<void>;
-  onSubmitCallReview?: (leadId: string, reviewData: any) => void;
+  onSubmitCallReview?: (leadId: string, reviewData: Record<string, unknown>) => void;
   // Added for bulk-assign like Admin
   teamMembers?: TeamMember[];
   onAssignLeads?: (
