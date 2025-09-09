@@ -21,6 +21,7 @@ export interface Lead {
   followUpDate?: string;
   currentStatus?: LeadStatus | PrismaLeadStatus;
   remarks?: string;
+  isApproved?: boolean;
   
   // Legacy fields for backward compatibility
   name?: string;
@@ -313,11 +314,12 @@ export const updateLead = async (leadId: string, updatedData: Partial<Lead>, use
 // Approve a lead
 export const approveLead = async (leadId: string): Promise<void> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/leads/${leadId}/approve`, {
-      method: 'PUT',
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    const response = await fetch(`${API_BASE_URL}/leads/${leadId}/approve?userId=${encodeURIComponent(localStorage.getItem('userId') || '')}`, {
+      method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        'Authorization': `Bearer ${token}`,
       },
     });
 
@@ -333,11 +335,12 @@ export const approveLead = async (leadId: string): Promise<void> => {
 // Reject a lead
 export const rejectLead = async (leadId: string): Promise<void> => {
   try {
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
     const response = await fetch(`${API_BASE_URL}/leads/${leadId}/reject`, {
-      method: 'PUT',
+      method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        'Authorization': `Bearer ${token}`,
       },
     });
 

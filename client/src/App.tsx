@@ -192,7 +192,7 @@ const AppContent = () => {
           lead.id === leadId
             ? {
                 ...lead,
-                status: "new" as any,
+                isApproved: true,
                 updatedAt: new Date().toISOString(),
               }
             : lead
@@ -202,7 +202,7 @@ const AppContent = () => {
       const lead = leads.find((l) => l.id === leadId);
       toast({
         title: "Lead Approved",
-        description: `${lead?.name} has been approved and is now active`,
+        description: `${lead?.customerName || lead?.name} has been approved and is now active`,
       });
     } catch (error) {
       console.error("Error approving lead:", error);
@@ -222,7 +222,7 @@ const AppContent = () => {
       const lead = leads.find((l) => l.id === leadId);
       toast({
         title: "Lead Rejected",
-        description: `${lead?.name} has been rejected and removed`,
+        description: `${lead?.customerName || lead?.name} has been rejected and removed`,
         variant: "destructive",
       });
     } catch (error) {

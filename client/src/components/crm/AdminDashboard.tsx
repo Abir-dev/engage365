@@ -108,7 +108,7 @@ const AdminDashboard = ({
   const [leadToDelete, setLeadToDelete] = useState<Lead | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const pendingLeads = leads.filter((lead) => lead.status === "pending");
+  const pendingLeads = leads.filter((lead) => lead.isApproved === false);
   const recentActivity = leads
     .sort(
       (a, b) =>
