@@ -44,6 +44,7 @@ import {
   Eye,
   Edit,
 } from "lucide-react";
+import RefreshButton from "@/components/common/RefreshButton";
 
 // Define AnalyticsData type
 interface AnalyticsData {
@@ -260,6 +261,7 @@ const AdminDashboard = ({
             <Clock className="h-4 w-4 mr-2" />
             {pendingLeads.length} Pending Approval
           </Badge>
+          <RefreshButton />
           <Button
             onClick={() => setShowCreateLeadModal(true)}
             className="gradient-primary text-white"

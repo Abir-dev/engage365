@@ -12,6 +12,7 @@ import { Lead } from "./LeadCard";
 import StatusBadge from "./StatusBadge";
 import AssignLeadModal, { TeamMember } from "./AssignLeadModal";
 import { Send, User, Phone, Target, CheckCircle, Settings } from "lucide-react";
+import RefreshButton from "@/components/common/RefreshButton";
 
 interface EmployeeDashboardProps {
   leads: Lead[];
@@ -141,6 +142,7 @@ const EmployeeDashboard = ({
           </p>
         </div>
         <div className="flex items-center space-x-2">
+          <RefreshButton />
           {selectedLeads.length > 0 && (
             <Button
               size="sm"
