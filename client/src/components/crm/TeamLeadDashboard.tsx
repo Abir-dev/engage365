@@ -13,6 +13,7 @@ import LeadTimeline from "./LeadTimeline";
 import { Lead } from "./LeadCard";
 import StatusBadge from "./StatusBadge";
 import { Users, Target, Phone, UserCheck, Settings } from "lucide-react";
+import RefreshButton from "../common/RefreshButton";
 
 interface TeamLeadDashboardProps {
   leads: Lead[];
@@ -149,6 +150,7 @@ const TeamLeadDashboard = ({
             <Users className="h-4 w-4 mr-2" />
             {teamMembers.length} Team Members
           </Badge>
+          <RefreshButton />
           <Button className="gradient-primary text-white shadow-glow">
             <Phone className="h-4 w-4 mr-2" />
             Team Report
