@@ -218,6 +218,16 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'User not found' });
     }
 
+    // If non-admin is creating lead, find all admins to add to accessibleBy
+    let adminIds: string[] = [];
+    if (user.role !== 'ADMIN') {
+      const admins = await prisma.user.findMany({
+        where: { role: 'ADMIN' },
+        select: { id: true }
+      });
+      adminIds = admins.map(admin => admin.id);
+    }
+
     // Create the lead with new schema fields
     const lead = await prisma.leads.create({
       data: {
@@ -249,12 +259,13 @@ router.post('/', async (req, res) => {
         // Required relationships
         createdById,
         ownerId: createdById, // Set owner to creator initially
-        isApproved: user.role === 'ADMIN' || user.role === 'TEAM_LEAD', // Auto-approve for admin/team_lead
+        isApproved: user.role === 'ADMIN', // Only auto-approve for admin, team_lead and employee need approval
         
         // Set up access permissions
         accessibleBy: {
           connect: [
             { id: createdById }, // Creator always has access
+            ...adminIds.map((id: string) => ({ id })), // Add all admins for approval
             ...(accessibleByIds && Array.isArray(accessibleByIds) 
               ? accessibleByIds.map((id: string) => ({ id }))
               : [])

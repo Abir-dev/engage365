@@ -180,13 +180,18 @@ const AppContent = () => {
   };
 
   const handleCreateLead = async (newLead: Partial<Lead>) => {
-    // The modals now handle API calls directly, this is just for UI updates
-    setLeads((prev) => [newLead as Lead, ...prev]);
+    // Only add to UI immediately if approved; pending requests should be admin-only
+    setLeads((prev) => {
+      if ((newLead as any)?.isApproved === false) return prev;
+      return [newLead as Lead, ...prev];
+    });
   };
 
   const handleApproveLead = async (leadId: string) => {
     try {
       await approveLead(leadId);
+      
+      // Update local state immediately for better UX
       setLeads((prev) =>
         prev.map((lead) =>
           lead.id === leadId
@@ -204,6 +209,16 @@ const AppContent = () => {
         title: "Lead Approved",
         description: `${lead?.customerName || lead?.name} has been approved and is now active`,
       });
+
+      // Refresh data from server to ensure consistency
+      if (user?.role === "ADMIN") {
+        try {
+          const refreshedLeads = await fetchAllLeads();
+          setLeads(refreshedLeads);
+        } catch (refreshError) {
+          console.warn("Failed to refresh leads after approval:", refreshError);
+        }
+      }
     } catch (error) {
       console.error("Error approving lead:", error);
       toast({
@@ -217,6 +232,8 @@ const AppContent = () => {
   const handleRejectLead = async (leadId: string) => {
     try {
       await rejectLead(leadId);
+      
+      // Update local state immediately for better UX
       setLeads((prev) => prev.filter((lead) => lead.id !== leadId));
 
       const lead = leads.find((l) => l.id === leadId);
@@ -225,6 +242,16 @@ const AppContent = () => {
         description: `${lead?.customerName || lead?.name} has been rejected and removed`,
         variant: "destructive",
       });
+
+      // Refresh data from server to ensure consistency
+      if (user?.role === "ADMIN") {
+        try {
+          const refreshedLeads = await fetchAllLeads();
+          setLeads(refreshedLeads);
+        } catch (refreshError) {
+          console.warn("Failed to refresh leads after rejection:", refreshError);
+        }
+      }
     } catch (error) {
       console.error("Error rejecting lead:", error);
       toast({
@@ -468,7 +495,7 @@ const AppContent = () => {
           {userRole === "team_lead" && (
             <>
               <TeamLeadDashboard
-                leads={leads}
+                leads={leads.filter((l) => l.isApproved !== false)}
                 currentUser={user}
                 teamMembers={teamMembers}
                 onAssignLeads={handleAssignLeads}
@@ -483,7 +510,7 @@ const AppContent = () => {
 
           {userRole === "employee" && (
             <EmployeeDashboard
-              leads={leads}
+              leads={leads.filter((l) => l.isApproved !== false)}
               currentUser={user}
               onRequestLead={() => setShowCreateModal(true)}
               onViewLead={handleViewLead}

@@ -153,6 +153,16 @@ const TeamLeadDashboard = ({
             {teamMembers.length} Team Members
           </Badge>
           <RefreshButton />
+          {selectedLeads.length > 0 && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setShowAssignModal(true)}
+            >
+              <Settings className="h-4 w-4 mr-2" />
+              Assign Selected ({selectedLeads.length})
+            </Button>
+          )}
           <Button onClick={onRequestLead} className="gradient-primary text-white shadow-glow">
             <Send className="h-4 w-4 mr-2" />
             Request New Lead

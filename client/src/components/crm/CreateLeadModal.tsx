@@ -107,14 +107,13 @@ const CreateLeadModal = ({
       // Call the parent handler with the created lead
       onCreateLead(createdLead as any);
 
+      const showApprovalNotice = userRole === "employee" || userRole === "team_lead";
       toast({
         title: "Lead Created",
         description: `${
           (createdLead as any).customerName || (createdLead as any).name
         } has been ${
-          createdLead.status === "pending"
-            ? "submitted for approval"
-            : "added to your leads"
+          showApprovalNotice ? "submitted for admin approval" : "added to your leads"
         }`,
       });
 
