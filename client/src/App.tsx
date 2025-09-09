@@ -476,6 +476,7 @@ const AppContent = () => {
                 onEditLead={handleEditLead}
                 onUpdateLead={handleUpdateLead}
                 onSubmitCallReview={handleCallReview}
+                onRequestLead={() => setShowCreateModal(true)}
               />
             </>
           )}

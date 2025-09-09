@@ -12,18 +12,19 @@ import AssignLeadModal, { TeamMember } from "./AssignLeadModal";
 import LeadTimeline from "./LeadTimeline";
 import { Lead } from "./LeadCard";
 import StatusBadge from "./StatusBadge";
-import { Users, Target, Phone, UserCheck, Settings } from "lucide-react";
+import { Users, Target, Phone, UserCheck, Settings, Send } from "lucide-react";
 import RefreshButton from "../common/RefreshButton";
 
 interface TeamLeadDashboardProps {
   leads: Lead[];
-  currentUser: any;
+  currentUser: { id: string; username: string; email?: string };
   teamMembers: TeamMember[];
   onAssignLeads?: (leadIds: string[], assigneeId: string, notes?: string) => Promise<void>;
   onViewLead?: (lead: Lead) => void;
   onEditLead?: (lead: Lead) => void;
   onUpdateLead?: (leadId: string, updatedData: Partial<Lead>) => Promise<void>;
-  onSubmitCallReview?: (leadId: string, reviewData: any) => void;
+  onSubmitCallReview?: (leadId: string, reviewData: { rating: number; comments: string }) => void;
+  onRequestLead?: () => void;
 }
 
 const TeamLeadDashboard = ({ 
@@ -34,7 +35,8 @@ const TeamLeadDashboard = ({
   onViewLead, 
   onEditLead,
   onUpdateLead,
-  onSubmitCallReview 
+  onSubmitCallReview,
+  onRequestLead
 }: TeamLeadDashboardProps) => {
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
   const [assigneeId, setAssigneeId] = useState<string>("");
@@ -151,9 +153,9 @@ const TeamLeadDashboard = ({
             {teamMembers.length} Team Members
           </Badge>
           <RefreshButton />
-          <Button className="gradient-primary text-white shadow-glow">
-            <Phone className="h-4 w-4 mr-2" />
-            Team Report
+          <Button onClick={onRequestLead} className="gradient-primary text-white shadow-glow">
+            <Send className="h-4 w-4 mr-2" />
+            Request New Lead
           </Button>
         </div>
       </div>
