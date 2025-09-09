@@ -47,50 +47,54 @@ const LeadTimeline = ({
     const events: TimelineEvent[] = [];
     
     leadsData.forEach(lead => {
+      const commonUser = {
+        id: typeof lead.owner === 'string' ? 'unknown' : lead.owner?.id || 'unknown',
+        name: typeof lead.owner === 'string' ? (lead.owner || 'Unknown User') : lead.owner?.username || 'Unknown User',
+        role: typeof lead.owner === 'string' ? 'employee' : lead.owner?.role || 'employee'
+      };
+
       // Lead creation event
       events.push({
         id: `created-${lead.id}`,
         type: 'created',
         lead,
-        user: {
-          id: typeof lead.owner === 'string' ? 'unknown' : lead.owner?.id || 'unknown',
-          name: typeof lead.owner === 'string' ? lead.owner : lead.owner?.username || 'Unknown User',
-          role: typeof lead.owner === 'string' ? 'employee' : lead.owner?.role || 'employee'
-        },
+        user: commonUser,
         timestamp: lead.createdAt,
-        description: `Lead created for ${lead.company}`
+        description: `Lead created${lead.company ? ` for ${lead.company}` : ''}`
       });
 
-      // Lead update event (if updatedAt is different from createdAt)
-      if (lead.updatedAt !== lead.createdAt) {
-        events.push({
-          id: `updated-${lead.id}`,
-          type: 'updated',
-          lead,
-          user: {
-            id: typeof lead.owner === 'string' ? 'unknown' : lead.owner?.id || 'unknown',
-            name: typeof lead.owner === 'string' ? lead.owner : lead.owner?.username || 'Unknown User',
-            role: typeof lead.owner === 'string' ? 'employee' : lead.owner?.role || 'employee'
-          },
-          timestamp: lead.updatedAt,
-          description: `Lead updated`
-        });
-      }
+      // Single post-creation event with priority: assigned > status_changed > updated
+      const createdByName = (lead as any)?.createdBy?.username as string | undefined;
+      const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
+      const isAssignedToDifferentUser = !!ownerName && !!createdByName && ownerName !== createdByName;
 
-      // Status change event (if status is not 'new')
-      if (lead.status !== 'NEW' && lead.status !== 'new') {
+      if (isAssignedToDifferentUser) {
+        events.push({
+          id: `assigned-${lead.id}`,
+          type: 'assigned',
+          lead,
+          user: commonUser,
+          timestamp: lead.updatedAt,
+          description: `Lead assigned to ${ownerName}`
+        });
+      } else if (lead.status !== 'NEW' && lead.status !== 'new') {
         events.push({
           id: `status-${lead.id}`,
           type: 'status_changed',
           lead,
-          user: {
-            id: typeof lead.owner === 'string' ? 'unknown' : lead.owner?.id || 'unknown',
-            name: typeof lead.owner === 'string' ? lead.owner : lead.owner?.username || 'Unknown User',
-            role: typeof lead.owner === 'string' ? 'employee' : lead.owner?.role || 'employee'
-          },
+          user: commonUser,
           timestamp: lead.updatedAt,
           description: `Status changed to ${lead.status}`,
-          newValue: lead.status
+          newValue: lead.status as any
+        });
+      } else if (lead.updatedAt !== lead.createdAt) {
+        events.push({
+          id: `updated-${lead.id}`,
+          type: 'updated',
+          lead,
+          user: commonUser,
+          timestamp: lead.updatedAt,
+          description: `Lead updated`
         });
       }
     });
