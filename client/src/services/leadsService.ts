@@ -54,6 +54,12 @@ export interface Lead {
     email: string;
     role: string;
   };
+  accessibleBy?: Array<{
+    id: string;
+    username: string;
+    email: string;
+    role: string;
+  }>;
   
   // Timestamps
   createdAt: string;
@@ -95,9 +101,10 @@ const transformLead = (lead: any): Lead => {
       email: lead.createdBy.email,
       role: lead.createdBy.role
     } : undefined),
-    // Preserve modifiedUser and createdBy from API response
+    // Preserve modifiedUser, createdBy, and accessibleBy from API response
     modifiedUser: lead.modifiedUser,
-    createdBy: lead.createdBy
+    createdBy: lead.createdBy,
+    accessibleBy: lead.accessibleBy
   };
 };
 

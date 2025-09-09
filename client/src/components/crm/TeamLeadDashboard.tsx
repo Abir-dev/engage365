@@ -50,21 +50,18 @@ const TeamLeadDashboard = ({
   console.log('TeamLeadDashboard - Current user:', currentUser);
   console.log('TeamLeadDashboard - Team members:', teamMembers);
 
-  // Filter leads for team (assigned to TL or team members)
-  const teamLeads = leads.filter(lead => {
-    const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
-    console.log('Checking team lead ownership:', { leadName: lead.name, ownerName, currentUserName: currentUser?.name, teamMembers, lead }); // Debug
-    return ownerName === currentUser?.name || 
-           teamMembers.some(member => member.name === ownerName);
-  });
+  // All leads are already filtered by backend based on accessibleBy relationship
+  // So we can use all leads directly
+  const teamLeads = leads;
 
   const unassignedLeads = leads.filter(lead => {
     const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
-    return ownerName !== null;
+    const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
+    return ownerId === currentUser.id;
   });
   const myLeads = leads.filter(lead => {
-    const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
-    return ownerName !== null;
+    const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
+    return ownerId === currentUser?.id;
   });
 
   const teamStats = {
@@ -80,6 +77,7 @@ const TeamLeadDashboard = ({
     teamLeads: teamLeads.length,
     unassignedLeads: unassignedLeads.length,
     myLeads: myLeads.length,
+    currentUserId: currentUser?.id,
     teamStats
   });
 
