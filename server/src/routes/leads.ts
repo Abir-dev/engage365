@@ -708,12 +708,12 @@ router.post('/assign', async (req, res) => {
         try {
           logger.info(`Assigning lead ${leadId} to user ${assigneeId}`);
           
-          // First, check if the user is already in the accessibleBy relationship
+          // First, get the existing lead with all accessibleBy users and their roles
           const existingLead = await tx.leads.findUnique({
             where: { id: leadId },
             include: {
               accessibleBy: {
-                select: { id: true, username: true }
+                select: { id: true, username: true, role: true }
               }
             }
           });
@@ -722,6 +722,13 @@ router.post('/assign', async (req, res) => {
             throw new Error(`Lead ${leadId} not found during assignment`);
           }
 
+          // Find existing users with the same role as the assignee
+          const existingUsersWithSameRole = existingLead.accessibleBy.filter(user => user.role === assignee.role);
+          
+          // Prepare the disconnect operation for users with the same role
+          const disconnectOperations = existingUsersWithSameRole.map(user => ({ id: user.id }));
+          
+          // Check if the assignee is already in accessibleBy
           const isAlreadyAccessible = existingLead.accessibleBy.some(user => user.id === assigneeId);
           
           if (isAlreadyAccessible) {
@@ -733,11 +740,14 @@ router.post('/assign', async (req, res) => {
               }
             });
           } else {
-            logger.info(`Adding user ${assigneeId} to accessibleBy for lead ${leadId}`);
+            logger.info(`Adding user ${assigneeId} to accessibleBy for lead ${leadId} and removing existing ${assignee.role} users`);
+            
+            // Remove existing users with the same role and add the new assignee
             await tx.leads.update({
               where: { id: leadId },
               data: {
                 accessibleBy: {
+                  disconnect: disconnectOperations,
                   connect: { id: assigneeId }
                 },
                 ownerId: assigneeId
@@ -748,10 +758,10 @@ router.post('/assign', async (req, res) => {
           assignmentResults.push({
             leadId,
             success: true,
-            message: `Successfully assigned lead ${leadId} to user ${assigneeId}`
+            message: `Successfully assigned lead ${leadId} to user ${assigneeId} (${assignee.role})`
           });
           
-          logger.info(`Successfully assigned lead ${leadId} to user ${assigneeId}`);
+          logger.info(`Successfully assigned lead ${leadId} to user ${assigneeId} (${assignee.role})`);
           
         } catch (error: any) {
           logger.error(`Failed to assign lead ${leadId} to user ${assigneeId}:`, error);
@@ -795,14 +805,15 @@ router.post('/assign', async (req, res) => {
           }
         },
         accessibleBy: {
-          select: { id: true, username: true }
+          select: { id: true, username: true, role: true }
         }
       }
     });
 
     logger.info(`Assignment verification: ${updatedLeads.length} leads updated`);
     updatedLeads.forEach(lead => {
-      logger.info(`Lead ${lead.id}: owner=${lead.owner?.username || 'None'} (${lead.ownerId}), accessibleBy=${lead.accessibleBy.map(u => u.username).join(', ')}`);
+      const accessibleByInfo = lead.accessibleBy.map(u => `${u.username}(${u.role})`).join(', ');
+      logger.info(`Lead ${lead.id}: owner=${lead.owner?.username || 'None'} (${lead.ownerId}), accessibleBy=${accessibleByInfo}`);
     });
 
     // Count successful assignments
@@ -838,7 +849,7 @@ router.post('/assign', async (req, res) => {
             email: lead.owner.email,
             role: lead.owner.role
           } : null,
-          accessibleBy: lead.accessibleBy.map(u => u.username)
+          accessibleBy: lead.accessibleBy.map(u => ({ username: u.username, role: u.role }))
         }))
       }
     });
