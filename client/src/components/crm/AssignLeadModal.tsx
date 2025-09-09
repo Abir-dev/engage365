@@ -24,6 +24,7 @@ import {
 export interface TeamMember {
   id: string;
   name: string;
+  username: string;
   email: string;
   role: 'team_lead' | 'employee';
   avatar?: string;

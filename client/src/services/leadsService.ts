@@ -74,6 +74,7 @@ export interface AnalyticsData {
 export interface TeamMember {
   id: string;
   name: string;
+  username: string;
   email: string;
   role: 'employee' | 'team_lead';
   department: string;

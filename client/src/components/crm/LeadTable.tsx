@@ -47,6 +47,9 @@ interface LeadTableProps {
   onSelectMultiple?: (leadIds: string[]) => void;
   onSelectLead?: (lead: Lead) => void;
   selectedLead?: Lead | null;
+  teamMembers?: Array<{
+    username: string; id: string; name: string; role: string 
+}>;
 }
 
 const LeadTable = ({
@@ -60,9 +63,11 @@ const LeadTable = ({
   onSelectMultiple,
   onSelectLead,
   selectedLead,
+  teamMembers = [],
 }: LeadTableProps) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<LeadStatus | "all">("all");
+  const [ownerFilter, setOwnerFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<keyof Lead>("updatedAt");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -102,7 +107,14 @@ const LeadTable = ({
         lead.currentStatus === statusFilter ||
         lead.status === statusFilter;
 
-      return matchesSearch && matchesStatus;
+      const matchesOwner = 
+        ownerFilter === "all" ||
+        (ownerFilter === "unassigned" && !lead.owner) ||
+        (ownerFilter !== "unassigned" && 
+          (typeof lead.owner === "object" && lead.owner?.id === ownerFilter) ||
+          (typeof lead.owner === "string" && lead.owner === ownerFilter));
+
+      return matchesSearch && matchesStatus && matchesOwner;
     })
     .sort((a, b) => {
       const aValue = a[sortBy];
@@ -204,6 +216,27 @@ const LeadTable = ({
               <SelectItem value="pending">Pending</SelectItem>
             </SelectContent>
           </Select>
+
+          {userRole === "admin" && teamMembers.length > 0 && (
+            <Select
+              value={ownerFilter}
+              onValueChange={(value: string) => setOwnerFilter(value)}
+            >
+              <SelectTrigger className="w-[160px]">
+                <Users className="h-4 w-4 mr-2" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Owners</SelectItem>
+                {/* <SelectItem value="unassigned">Unassigned</SelectItem> */}
+                {teamMembers.map((member) => (
+                  <SelectItem key={member.id} value={member.id}>
+                    {member.username}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
 
         {showBulkActions && selectedLeads.length > 0 && (
@@ -357,7 +390,7 @@ const LeadTable = ({
       {filteredLeads.length === 0 && (
         <div className="text-center py-12">
           <div className="text-muted-foreground">
-            {searchTerm || statusFilter !== "all"
+            {searchTerm || statusFilter !== "all" || ownerFilter !== "all"
               ? "No leads match your current filters"
               : "No leads found"}
           </div>

@@ -469,6 +469,7 @@ const AdminDashboard = ({
                 userRole="admin"
                 selectedLeads={selectedLeads}
                 onSelectMultiple={setSelectedLeads}
+                teamMembers={teamMembers}
               />
             </CardContent>
           </Card>

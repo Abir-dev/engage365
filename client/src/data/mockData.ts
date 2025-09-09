@@ -150,6 +150,7 @@ export const mockUsers = [
   {
     id: "admin-1",
     name: "Alex Johnson",
+    username: "Alex Johnson",
     email: "alex@leadflow.com",
     role: "admin" as const,
     department: "Management",
@@ -158,6 +159,7 @@ export const mockUsers = [
   {
     id: "tl-1", 
     name: "John Smith",
+    username: "John Smith",
     email: "john@leadflow.com",
     role: "team_lead" as const,
     department: "Sales Team A",
@@ -166,6 +168,7 @@ export const mockUsers = [
   {
     id: "emp-1",
     name: "Emily Davis", 
+    username: "Emily Davis",
     email: "emily@leadflow.com",
     role: "employee" as const,
     department: "Sales",
