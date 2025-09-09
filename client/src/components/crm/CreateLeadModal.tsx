@@ -95,7 +95,7 @@ const CreateLeadModal = ({
         remarks: formData.remarks,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-        owner: (user?.name || "") as any,
+        owner: (user?.name || "") as string,
       };
 
       // Call the API to create the lead
@@ -105,13 +105,13 @@ const CreateLeadModal = ({
       });
 
       // Call the parent handler with the created lead
-      onCreateLead(createdLead as any);
+      onCreateLead(createdLead);
 
       const showApprovalNotice = userRole === "employee" || userRole === "team_lead";
       toast({
-        title: "Lead Created",
+        title: "Lead Sent For Approval",
         description: `${
-          (createdLead as any).customerName || (createdLead as any).name
+          (createdLead as Lead & { name?: string }).customerName || (createdLead as Lead & { name?: string }).name
         } has been ${
           showApprovalNotice ? "submitted for admin approval" : "added to your leads"
         }`,
