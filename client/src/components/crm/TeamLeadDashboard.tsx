@@ -82,7 +82,7 @@ const TeamLeadDashboard = ({
   const teamStats = {
     total: teamLeads.length,
     unassigned: unassignedLeads.length,
-    qualified: teamLeads.filter(l => l.status === 'qualified' || l.status === 'IN_PIPELINE' || l.status === 'ATTENDED').length,
+    myLeads: myLeads.length,
     totalValue: teamLeads.reduce((sum, lead) => sum + (lead.value || 0), 0)
   };
 
@@ -246,11 +246,11 @@ const TeamLeadDashboard = ({
           <CardContent className="p-6">
             <div className="flex items-center space-x-3">
               <div className="p-2 bg-success/10 rounded-lg">
-                <Target className="h-5 w-5 text-success" />
+                <UserCheck className="h-5 w-5 text-success" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Qualified</p>
-                <p className="text-2xl font-bold">{teamStats.qualified}</p>
+                <p className="text-sm text-muted-foreground">My Leads</p>
+                <p className="text-2xl font-bold">{teamStats.myLeads}</p>
               </div>
             </div>
           </CardContent>

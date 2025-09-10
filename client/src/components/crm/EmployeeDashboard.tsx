@@ -143,12 +143,7 @@ const EmployeeDashboard = ({
     total: myLeads.length,
     active: activeLeads.length,
     pending: pendingLeads.length,
-    qualified: myLeads.filter(
-      (l) =>
-        l.status === "qualified" ||
-        l.status === "IN_PIPELINE" ||
-        l.status === "ATTENDED"
-    ).length,
+    myLeads: myLeads.length,
     totalValue: myLeads.reduce((sum, lead) => sum + (lead.value || 0), 0),
   };
 
@@ -246,11 +241,11 @@ const EmployeeDashboard = ({
           <CardContent className="p-6">
             <div className="flex items-center space-x-3">
               <div className="p-2 bg-success/10 rounded-lg">
-                <CheckCircle className="h-5 w-5 text-success" />
+                <User className="h-5 w-5 text-success" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Qualified</p>
-                <p className="text-2xl font-bold">{stats.qualified}</p>
+                <p className="text-sm text-muted-foreground">My Leads</p>
+                <p className="text-2xl font-bold">{stats.myLeads}</p>
               </div>
             </div>
           </CardContent>
