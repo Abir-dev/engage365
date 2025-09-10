@@ -50,6 +50,8 @@ import {
   Eye,
   Edit,
   ChevronDown,
+  UserCheck,
+  Trash2,
 } from "lucide-react";
 import RefreshButton from "@/components/common/RefreshButton";
 import ExtractFromSheetModal from "./ExtractFromSheetModal";
@@ -119,6 +121,7 @@ const AdminDashboard = ({
   const [showCreateLeadModal, setShowCreateLeadModal] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [leadToDelete, setLeadToDelete] = useState<Lead | null>(null);
+  const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showExtractModal, setShowExtractModal] = useState(false);
   const [showEmailLibrary, setShowEmailLibrary] = useState(false);
@@ -127,10 +130,18 @@ const AdminDashboard = ({
   // Admin can see all leads - no additional filtering needed
   const pendingLeads = leads.filter((lead) => lead.isApproved === false);
   
+  // Unassigned leads are those owned by the current admin user
+  const unassignedLeads = leads.filter((lead) => {
+    const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
+    return ownerId === currentUserId;
+  });
+  
   // Debug logging for admin filtering
   console.log('AdminDashboard - Debug filtering:', {
     totalLeads: leads.length,
-    pendingLeads: pendingLeads.length
+    pendingLeads: pendingLeads.length,
+    unassignedLeads: unassignedLeads.length,
+    currentUserId
   });
   const recentActivity = leads
     .sort(
@@ -249,6 +260,47 @@ const AdminDashboard = ({
     setLeadToDelete(null);
   };
 
+  const handleBulkDelete = () => {
+    if (selectedLeads.length > 0) {
+      setShowBulkDeleteDialog(true);
+    }
+  };
+
+  const confirmBulkDelete = async () => {
+    if (!currentUserId || selectedLeads.length === 0) {
+      console.error("Current user ID or selected leads are missing");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      // Delete all selected leads
+      const deletePromises = selectedLeads.map(leadId => 
+        deleteLead(leadId, currentUserId)
+      );
+      
+      await Promise.all(deletePromises);
+      
+      // Call the parent's delete handler for each lead to update the UI
+      selectedLeads.forEach(leadId => {
+        onDeleteLead?.(leadId);
+      });
+      
+      console.log(`Successfully deleted ${selectedLeads.length} leads`);
+      setShowBulkDeleteDialog(false);
+      setSelectedLeads([]);
+    } catch (error) {
+      console.error("Error deleting leads:", error);
+      alert("Failed to delete some leads. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const cancelBulkDelete = () => {
+    setShowBulkDeleteDialog(false);
+  };
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-US", {
       month: "short",
@@ -353,13 +405,21 @@ const AdminDashboard = ({
 
       {/* Main Content Tabs */}
       <Tabs defaultValue="overview" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="pending" className="relative">
             Pending Approval
             {pendingLeads.length > 0 && (
               <Badge variant="destructive" className="ml-2 text-xs">
                 {pendingLeads.length}
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="unassigned" className="relative">
+            Unassigned
+            {unassignedLeads.length > 0 && (
+              <Badge variant="secondary" className="ml-2 text-xs">
+                {unassignedLeads.length}
               </Badge>
             )}
           </TabsTrigger>
@@ -481,6 +541,83 @@ const AdminDashboard = ({
           </Card>
         </TabsContent>
 
+        <TabsContent value="unassigned">
+          <Card className="crm-card">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg font-semibold flex items-center">
+                    <UserCheck className="h-5 w-5 mr-2 text-warning" />
+                    Unassigned Leads ({unassignedLeads.length})
+                  </CardTitle>
+                  <p className="text-muted-foreground text-sm mt-1">
+                    Leads owned by you that need to be assigned to team members
+                  </p>
+                </div>
+                {!selectedLeads.length && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        className="gradient-primary text-white"
+                        size="sm"
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        New Lead
+                        <ChevronDown className="h-4 w-4 ml-2" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-56">
+                      <DropdownMenuItem 
+                        onClick={() => setShowCreateLeadModal(true)}
+                        className="cursor-pointer"
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Create New Lead
+                      </DropdownMenuItem>
+                      <DropdownMenuItem 
+                        onClick={() => setShowExtractModal(true)}
+                        className="cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-4 w-4 mr-2" />
+                        Extract from Sheet
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+                {selectedLeads.length > 0 && (
+                  <div className="flex items-center space-x-2">
+                    <Button size="sm" onClick={handleBulkAssign}>
+                      <Settings className="h-4 w-4 mr-2" />
+                      Assign ({selectedLeads.length})
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="destructive"
+                      onClick={handleBulkDelete}
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Delete All ({selectedLeads.length})
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent>
+              <LeadTable
+                leads={unassignedLeads}
+                onViewDetails={handleViewLead}
+                onEdit={handleEditLead}
+                onDelete={handleDeleteLead}
+                showBulkActions={true}
+                userRole="admin"
+                selectedLeads={selectedLeads}
+                onSelectMultiple={setSelectedLeads}
+                teamMembers={teamMembers}
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         <TabsContent value="all-leads">
           <Card className="crm-card">
             <CardHeader>
@@ -529,6 +666,14 @@ const AdminDashboard = ({
                     <Button size="sm" onClick={handleBulkAssign}>
                       <Settings className="h-4 w-4 mr-2" />
                       Assign ({selectedLeads.length})
+                    </Button>
+                    <Button 
+                      size="sm" 
+                      variant="destructive"
+                      onClick={handleBulkDelete}
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Delete All ({selectedLeads.length})
                     </Button>
                   </div>
                 )}
@@ -673,6 +818,38 @@ const AdminDashboard = ({
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {isSubmitting ? "Deleting..." : "Delete Lead"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk Delete Confirmation Dialog */}
+      <AlertDialog open={showBulkDeleteDialog} onOpenChange={setShowBulkDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Multiple Leads</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete{" "}
+              <span className="font-semibold text-foreground">
+                {selectedLeads.length} selected lead{selectedLeads.length > 1 ? 's' : ''}
+              </span>
+              ? This action cannot be undone and will permanently remove all
+              selected leads from the system.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              onClick={cancelBulkDelete}
+              disabled={isSubmitting}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmBulkDelete}
+              disabled={isSubmitting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isSubmitting ? "Deleting..." : `Delete ${selectedLeads.length} Lead${selectedLeads.length > 1 ? 's' : ''}`}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

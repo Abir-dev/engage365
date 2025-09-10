@@ -78,13 +78,13 @@ const EmployeeDashboard = ({
   console.log("Debug - My leads:", myLeads);
   
   // Debug logging for employee filtering
-  console.log('EmployeeDashboard - Debug filtering:', {
-    currentUserId: currentUser?.id,
-    totalLeads: leads.length,
-    myLeads: myLeads.length,
-    pendingLeads: pendingLeads.length,
-    activeLeads: activeLeads.length
-  });
+  // console.log('EmployeeDashboard - Debug filtering:', {
+  //   currentUserId: currentUser?.id,
+  //   totalLeads: leads.length,
+  //   myLeads: myLeads.length,
+  //   pendingLeads: pendingLeads.length,
+  //   activeLeads: activeLeads.length
+  // });
 
   const pendingLeads = myLeads.filter(
     (lead) => lead.status === "pending" || lead.status === "NEW"
