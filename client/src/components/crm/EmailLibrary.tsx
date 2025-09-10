@@ -35,7 +35,6 @@ const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
   const [emailSubject, setEmailSubject] = useState("");
   const [emailContent, setEmailContent] = useState("");
   const [emailTemplate, setEmailTemplate] = useState("");
-  const [isSending, setIsSending] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   // Filter leads based on user role and email availability
@@ -133,31 +132,44 @@ ${currentUser?.name || 'Your Team'}`
       return;
     }
 
-    setIsSending(true);
+    if (!emailSubject.trim() || !emailContent.trim()) {
+      alert("Please fill in both subject and content before sending");
+      return;
+    }
+
     try {
-      // Here you would integrate with your email service
-      console.log("Sending email:", {
-        to: selectedLead.emailId,
-        subject: emailSubject,
-        content: emailContent,
-        from: currentUser?.email
-      });
+      // Create Gmail URL with pre-filled email
+      const gmailUrl = createGmailUrl(selectedLead.emailId, emailSubject, emailContent);
       
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Open Gmail in a new tab
+      window.open(gmailUrl, '_blank');
       
-      alert("Email sent successfully!");
+      // Show success message
+      alert("Gmail opened with your email ready to send!");
+      
+      // Close dialog and reset form
       setIsDialogOpen(false);
       setEmailSubject("");
       setEmailContent("");
       setEmailTemplate("");
       setSelectedLead(null);
+      
     } catch (error) {
-      console.error("Error sending email:", error);
-      alert("Failed to send email. Please try again.");
-    } finally {
-      setIsSending(false);
+      console.error("Error opening Gmail:", error);
+      alert("Failed to open Gmail. Please try again.");
     }
+  };
+
+  const createGmailUrl = (to: string, subject: string, body: string) => {
+    // Encode the parameters for URL
+    const encodedTo = encodeURIComponent(to);
+    const encodedSubject = encodeURIComponent(subject);
+    const encodedBody = encodeURIComponent(body);
+    
+    // Create Gmail compose URL with additional parameters for better experience
+    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodedTo}&su=${encodedSubject}&body=${encodedBody}&tf=1`;
+    
+    return gmailUrl;
   };
 
   const formatDate = (dateString: string) => {
@@ -219,9 +231,9 @@ ${currentUser?.name || 'Your Team'}`
                   </DialogTrigger>
                   <DialogContent className="max-w-2xl">
                     <DialogHeader>
-                      <DialogTitle>Send Email</DialogTitle>
+                      <DialogTitle>Compose Email</DialogTitle>
                       <DialogDescription>
-                        Send an email to {lead.customerName || lead.name}
+                        Create an email template for {lead.customerName || lead.name}. Click "Open Gmail" to send via Gmail.
                       </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4">
@@ -258,16 +270,22 @@ ${currentUser?.name || 'Your Team'}`
                         />
                       </div>
                     </div>
-                    <DialogFooter>
-                      <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
-                        Cancel
-                      </Button>
-                      <Button 
-                        onClick={handleSendEmail} 
-                        disabled={isSending || !emailSubject || !emailContent}
-                      >
-                        {isSending ? "Sending..." : "Send Email"}
-                      </Button>
+                    <DialogFooter className="flex-col sm:flex-row gap-2">
+                      <div className="text-xs text-muted-foreground flex-1">
+                        💡 This will open Gmail in a new tab with your email ready to send
+                      </div>
+                      <div className="flex gap-2">
+                        <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+                          Cancel
+                        </Button>
+                        <Button 
+                          onClick={handleSendEmail} 
+                          disabled={!emailSubject || !emailContent}
+                          className="gradient-primary text-white"
+                        >
+                          Open Gmail
+                        </Button>
+                      </div>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
