@@ -60,8 +60,9 @@ const EmployeeDashboard = ({
   // Filter leads created by current user
   const myLeads = leads.filter((lead) => {
     // Filter by createdBy to show only leads created by this employee
-    const createdById = lead.createdBy?.id;
-    return createdById === currentUser?.id;
+   // const createdById = lead.createdBy?.id;
+   // return createdById === currentUser?.id;
+    return true;
   });
 
   console.log("Debug - My leads:", myLeads);
