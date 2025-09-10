@@ -119,7 +119,7 @@ const EditLeadModal = ({
           ? new Date(lead.date).toISOString().split("T")[0]
           : new Date().toISOString().split("T")[0],
         leadType: lead.leadType || "DIRECT_LEAD",
-        customerName: lead.customerName || "",
+        customerName: lead.customerName || (lead as any).name || "",
         contactNumber: lead.contactNumber || "",
         alternativeNo: lead.alternativeNo || "",
         emailId: lead.emailId || "",
@@ -129,7 +129,7 @@ const EditLeadModal = ({
         followUpDate: lead.followUpDate
           ? new Date(lead.followUpDate).toISOString().split("T")[0]
           : "",
-        currentStatus: (lead.currentStatus as any) || "FRESH_LEAD",
+        currentStatus: (lead.currentStatus as any) || (lead.status as any) || "FRESH_LEAD",
         remarks: lead.remarks || "",
 
         // Legacy fields for backward compatibility
@@ -158,7 +158,6 @@ const EditLeadModal = ({
     try {
       const updatedData = {
         // New schema fields
-        // leadId: formData.leadId,
         date: formData.date,
         leadType: formData.leadType,
         customerName: formData.customerName,
@@ -175,25 +174,35 @@ const EditLeadModal = ({
         // Legacy fields for backward compatibility
         firstName: formData.firstName,
         lastName: formData.lastName,
+        name: formData.customerName, // Ensure legacy name field is updated with customerName
         email: formData.email,
         phone: formData.phone,
         company: formData.company,
         source: formData.source,
-        status: statusMapping[formData.status],
+        status: formData.currentStatus, // Use currentStatus directly since it's already in the correct format
         notes: formData.notes,
       };
 
+      console.log('EditLeadModal - Updating lead:', {
+        leadId: lead!.id,
+        updatedData,
+        userId: user?.id,
+        customerNameChange: {
+          old: lead?.customerName || (lead as any)?.name,
+          new: formData.customerName
+        }
+      });
+
       // Call the API to update the lead
       const updatedLead = await updateLead(lead!.id, updatedData, user?.id);
+      console.log('EditLeadModal - API response:', updatedLead);
 
-      // Call the parent handler
+      // Call the parent handler to update the UI state
       await onUpdateLead(lead!.id, updatedData);
 
       toast({
         title: "Lead Updated",
-        description: `${formData.customerName || formData.firstName} ${
-          formData.lastName
-        } has been updated successfully`,
+        description: `${formData.customerName} has been updated successfully`,
       });
 
       onClose();
@@ -210,7 +219,18 @@ const EditLeadModal = ({
   };
 
   const handleChange = (field: string, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => {
+      const newData = { ...prev, [field]: value };
+      
+      // If customerName is being updated, also update firstName and lastName
+      if (field === "customerName") {
+        const nameParts = value.split(" ");
+        newData.firstName = nameParts[0] || "";
+        newData.lastName = nameParts.slice(1).join(" ") || "";
+      }
+      
+      return newData;
+    });
   };
 
   const sources = [

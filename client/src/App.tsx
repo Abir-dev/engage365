@@ -329,14 +329,24 @@ const AppContent = () => {
     leadId: string,
     updatedData: Partial<Lead>
   ) => {
-    // The modals now handle API calls directly, this is just for UI updates
+    console.log('App - Updating lead in state:', { leadId, updatedData });
+    
+    // Update the local state to reflect the changes
     setLeads((prev) =>
       prev.map((lead) =>
         lead.id === leadId
-          ? { ...lead, ...updatedData, updatedAt: new Date().toISOString() }
+          ? { 
+              ...lead, 
+              ...updatedData, 
+              updatedAt: new Date().toISOString(),
+              // Ensure modifiedUser is set if not already present
+              modifiedUser: updatedData.modifiedUser || lead.modifiedUser
+            }
           : lead
       )
     );
+    
+    console.log('App - Lead state updated successfully');
   };
 
   const handleDeleteLead = async (leadId: string) => {

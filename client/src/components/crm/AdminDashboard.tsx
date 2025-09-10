@@ -11,6 +11,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -43,10 +49,13 @@ import {
   Settings,
   Eye,
   Edit,
+  ChevronDown,
 } from "lucide-react";
 import RefreshButton from "@/components/common/RefreshButton";
 import ExtractFromSheetModal from "./ExtractFromSheetModal";
-import { FileSpreadsheet } from "lucide-react";
+import EmailLibrary from "./EmailLibrary";
+import ImagesDocuments from "./ImagesDocuments";
+import { FileSpreadsheet, FileText, Image } from "lucide-react";
 
 // Define AnalyticsData type
 interface AnalyticsData {
@@ -112,8 +121,17 @@ const AdminDashboard = ({
   const [leadToDelete, setLeadToDelete] = useState<Lead | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showExtractModal, setShowExtractModal] = useState(false);
+  const [showEmailLibrary, setShowEmailLibrary] = useState(false);
+  const [showImagesDocuments, setShowImagesDocuments] = useState(false);
 
+  // Admin can see all leads - no additional filtering needed
   const pendingLeads = leads.filter((lead) => lead.isApproved === false);
+  
+  // Debug logging for admin filtering
+  console.log('AdminDashboard - Debug filtering:', {
+    totalLeads: leads.length,
+    pendingLeads: pendingLeads.length
+  });
   const recentActivity = leads
     .sort(
       (a, b) =>
@@ -121,17 +139,6 @@ const AdminDashboard = ({
     )
     .slice(0, 5);
 
-  const statusData = [
-    { status: "not_connected_yet", count: 21 },
-    { status: "dnp", count: 59 },
-    { status: "call_again_later", count: 95 },
-    { status: "not_attended", count: 111 },
-    { status: "in_pipeline", count: 1 },
-    { status: "promised_to_pay", count: 1 },
-    { status: "closed", count: 13 },
-    { status: "invalid_details_junk", count: 12 },
-    { status: "closed_not_interested", count: 97 },
-  ];
 
   const handleBulkApprove = () => {
     selectedLeads.forEach((leadId) => {
@@ -178,11 +185,13 @@ const AdminDashboard = ({
     leadId: string,
     updatedData: Partial<Lead>
   ) => {
+    console.log('AdminDashboard - handleUpdateLead called:', { leadId, updatedData });
     setIsSubmitting(true);
     try {
       await onUpdateLead?.(leadId, updatedData);
+      console.log('AdminDashboard - Lead updated successfully');
     } catch (error) {
-      console.error("Error updating lead:", error);
+      console.error("AdminDashboard - Error updating lead:", error);
       throw error;
     } finally {
       setIsSubmitting(false);
@@ -267,20 +276,61 @@ const AdminDashboard = ({
             {pendingLeads.length} Pending Approval
           </Badge>
           <RefreshButton />
-          <Button
-            onClick={() => setShowCreateLeadModal(true)}
-            className="gradient-primary text-white"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Create Lead
-          </Button>
-          <Button
-            onClick={() => setShowExtractModal(true)}
-            className="gradient-primary text-white"
-          >
-            <FileSpreadsheet className="h-4 w-4 mr-2" />
-            Extract from sheet
-          </Button>
+          
+          {/* Leads Dropdown Menu */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button className="gradient-primary text-white">
+                <Plus className="h-4 w-4 mr-2" />
+                Leads
+                <ChevronDown className="h-4 w-4 ml-2" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem 
+                onClick={() => setShowCreateLeadModal(true)}
+                className="cursor-pointer"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Create New Lead
+              </DropdownMenuItem>
+              <DropdownMenuItem 
+                onClick={() => setShowExtractModal(true)}
+                className="cursor-pointer"
+              >
+                <FileSpreadsheet className="h-4 w-4 mr-2" />
+                Extract from Sheet
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          
+          {/* Content Dropdown Menu */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button className="gradient-primary text-white">
+                <FileText className="h-4 w-4 mr-2" />
+                Content
+                <ChevronDown className="h-4 w-4 ml-2" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem 
+                onClick={() => setShowEmailLibrary(true)}
+                className="cursor-pointer"
+              >
+                <FileText className="h-4 w-4 mr-2" />
+                Email Library
+              </DropdownMenuItem>
+              <DropdownMenuItem 
+                onClick={() => setShowImagesDocuments(true)}
+                className="cursor-pointer"
+              >
+                <Image className="h-4 w-4 mr-2" />
+                Images & Documents
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          
           <CreateEmployeeModal onCreateEmployee={onCreateEmployee} />
         </div>
       </div>
@@ -319,17 +369,8 @@ const AdminDashboard = ({
         <TabsContent value="overview" className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <LeadsChart
-              statusData={[
-                { status: "not_connected_yet", count: 21 },
-                { status: "dnp", count: 59 },
-                { status: "call_again_later", count: 95 },
-                { status: "not_attended", count: 111 },
-                { status: "in_pipeline", count: 1 },
-                { status: "promised_to_pay", count: 1 },
-                { status: "closed", count: 13 },
-                { status: "invalid_details_junk", count: 12 },
-                { status: "closed_not_interested", count: 97 },
-              ]}
+              key={`leads-chart-${leads.length}`}
+              leads={leads}
             />
             <LeadTimeline
               leads={leads}
@@ -454,14 +495,34 @@ const AdminDashboard = ({
                   </p>
                 </div>
                 {!selectedLeads.length && (
-                  <Button
-                    onClick={() => setShowCreateLeadModal(true)}
-                    className="gradient-primary text-white"
-                    size="sm"
-                  >
-                    <Plus className="h-4 w-4 mr-2" />
-                    New Lead
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        className="gradient-primary text-white"
+                        size="sm"
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        New Lead
+                        <ChevronDown className="h-4 w-4 ml-2" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-56">
+                      <DropdownMenuItem 
+                        onClick={() => setShowCreateLeadModal(true)}
+                        className="cursor-pointer"
+                      >
+                        <Plus className="h-4 w-4 mr-2" />
+                        Create New Lead
+                      </DropdownMenuItem>
+                      <DropdownMenuItem 
+                        onClick={() => setShowExtractModal(true)}
+                        className="cursor-pointer"
+                      >
+                        <FileSpreadsheet className="h-4 w-4 mr-2" />
+                        Extract from Sheet
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 )}
                 {selectedLeads.length > 0 && (
                   <div className="flex items-center space-x-2">
@@ -544,6 +605,46 @@ const AdminDashboard = ({
           }
         }}
       />
+
+      {/* Content Modals */}
+      {showEmailLibrary && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-background rounded-lg w-full max-w-6xl max-h-[90vh] overflow-auto">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold">Email Library</h2>
+                <Button variant="outline" onClick={() => setShowEmailLibrary(false)}>
+                  Close
+                </Button>
+              </div>
+              <EmailLibrary 
+                leads={leads} 
+                userRole="admin" 
+                currentUser={currentUserId ? { id: currentUserId, name: "Admin" } : undefined}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showImagesDocuments && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-background rounded-lg w-full max-w-6xl max-h-[90vh] overflow-auto">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold">Images & Documents</h2>
+                <Button variant="outline" onClick={() => setShowImagesDocuments(false)}>
+                  Close
+                </Button>
+              </div>
+              <ImagesDocuments 
+                userRole="admin" 
+                currentUser={currentUserId ? { id: currentUserId, name: "Admin" } : undefined}
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>

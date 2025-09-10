@@ -11,8 +11,16 @@ import EditLeadModal from "./EditLeadModal";
 import { Lead } from "./LeadCard";
 import StatusBadge from "./StatusBadge";
 import AssignLeadModal, { TeamMember } from "./AssignLeadModal";
-import { Send, User, Phone, Target, CheckCircle, Settings } from "lucide-react";
+import { Send, User, Phone, Target, CheckCircle, Settings, FileText, Image, ChevronDown } from "lucide-react";
 import RefreshButton from "@/components/common/RefreshButton";
+import EmailLibrary from "./EmailLibrary";
+import ImagesDocuments from "./ImagesDocuments";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface EmployeeDashboardProps {
   leads: Lead[];
@@ -52,12 +60,14 @@ const EmployeeDashboard = ({
   );
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showEmailLibrary, setShowEmailLibrary] = useState(false);
+  const [showImagesDocuments, setShowImagesDocuments] = useState(false);
 
   // Debug: Log all data
   console.log("Debug - All leads:", leads);
   console.log("Debug - Current user:", currentUser);
 
-  // Filter leads created by current user
+  // Employee can only see leads they created
   const myLeads = leads.filter((lead) => {
     // Filter by createdBy to show only leads created by this employee
     const createdById = lead.createdBy?.id;
@@ -65,6 +75,15 @@ const EmployeeDashboard = ({
   });
 
   console.log("Debug - My leads:", myLeads);
+  
+  // Debug logging for employee filtering
+  console.log('EmployeeDashboard - Debug filtering:', {
+    currentUserId: currentUser?.id,
+    totalLeads: leads.length,
+    myLeads: myLeads.length,
+    pendingLeads: pendingLeads.length,
+    activeLeads: activeLeads.length
+  });
 
   const pendingLeads = myLeads.filter(
     (lead) => lead.status === "pending" || lead.status === "NEW"
@@ -92,10 +111,12 @@ const EmployeeDashboard = ({
     leadId: string,
     updatedData: Partial<Lead>
   ) => {
+    console.log('EmployeeDashboard - handleUpdateLead called:', { leadId, updatedData });
     try {
       await onUpdateLead?.(leadId, updatedData);
+      console.log('EmployeeDashboard - Lead updated successfully');
     } catch (error) {
-      console.error("Error updating lead:", error);
+      console.error("EmployeeDashboard - Error updating lead:", error);
       throw error;
     }
   };
@@ -152,6 +173,34 @@ const EmployeeDashboard = ({
               Assign Selected ({selectedLeads.length})
             </Button>
           )}
+          
+          {/* Content Dropdown Menu */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button className="gradient-primary text-white shadow-glow" size="sm">
+                <FileText className="h-4 w-4 mr-2" />
+                Content
+                <ChevronDown className="h-4 w-4 ml-2" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem 
+                onClick={() => setShowEmailLibrary(true)}
+                className="cursor-pointer"
+              >
+                <FileText className="h-4 w-4 mr-2" />
+                Email Library
+              </DropdownMenuItem>
+              <DropdownMenuItem 
+                onClick={() => setShowImagesDocuments(true)}
+                className="cursor-pointer"
+              >
+                <Image className="h-4 w-4 mr-2" />
+                Images & Documents
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          
           <Button
             onClick={onRequestLead}
             className="gradient-primary text-white shadow-glow"
@@ -389,6 +438,46 @@ const EmployeeDashboard = ({
         userRole="team_lead"
         isSubmitting={isSubmitting}
       />
+
+      {/* Content Modals */}
+      {showEmailLibrary && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-background rounded-lg w-full max-w-6xl max-h-[90vh] overflow-auto">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold">Email Library</h2>
+                <Button variant="outline" onClick={() => setShowEmailLibrary(false)}>
+                  Close
+                </Button>
+              </div>
+              <EmailLibrary 
+                leads={myLeads} 
+                userRole="employee" 
+                currentUser={currentUser}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showImagesDocuments && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-background rounded-lg w-full max-w-6xl max-h-[90vh] overflow-auto">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold">Images & Documents</h2>
+                <Button variant="outline" onClick={() => setShowImagesDocuments(false)}>
+                  Close
+                </Button>
+              </div>
+              <ImagesDocuments 
+                userRole="employee" 
+                currentUser={currentUser}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

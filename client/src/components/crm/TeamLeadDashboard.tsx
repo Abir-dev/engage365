@@ -12,8 +12,16 @@ import AssignLeadModal, { TeamMember } from "./AssignLeadModal";
 import LeadTimeline from "./LeadTimeline";
 import { Lead } from "./LeadCard";
 import StatusBadge from "./StatusBadge";
-import { Users, Target, Phone, UserCheck, Settings, Send } from "lucide-react";
+import { Users, Target, Phone, UserCheck, Settings, Send, FileText, Image, ChevronDown } from "lucide-react";
 import RefreshButton from "../common/RefreshButton";
+import EmailLibrary from "./EmailLibrary";
+import ImagesDocuments from "./ImagesDocuments";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface TeamLeadDashboardProps {
   leads: Lead[];
@@ -47,23 +55,26 @@ const TeamLeadDashboard = ({
   const [selectedLeadForEdit, setSelectedLeadForEdit] = useState<Lead | null>(null);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showEmailLibrary, setShowEmailLibrary] = useState(false);
+  const [showImagesDocuments, setShowImagesDocuments] = useState(false);
 
   // Debug: Log all leads received
   console.log('TeamLeadDashboard - All leads received:', leads);
   console.log('TeamLeadDashboard - Current user:', currentUser);
   console.log('TeamLeadDashboard - Team members:', teamMembers);
 
-  // All leads are already filtered by backend based on accessibleBy relationship
-  // So we can use all leads directly
+  // Team Lead can see leads they have access to (filtered by backend based on accessibleBy relationship)
+  // All leads passed to this component are already filtered by backend
   const teamLeads = leads;
 
+  // Unassigned leads are those owned by the current team lead (for assignment to team members)
   const unassignedLeads = leads.filter(lead => {
-    const ownerName = typeof lead.owner === 'string' ? lead.owner : lead.owner?.username;
     const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
     return ownerId === currentUser.id;
   });
+  
+  // My leads are those created by this team lead
   const myLeads = leads.filter(lead => {
-    // Filter by createdBy instead of owner to show only leads created by this team lead
     const createdById = lead.createdBy?.id;
     return createdById === currentUser?.id;
   });
@@ -75,13 +86,13 @@ const TeamLeadDashboard = ({
     totalValue: teamLeads.reduce((sum, lead) => sum + (lead.value || 0), 0)
   };
 
-  // Debug: Log lead counts
-  console.log('TeamLeadDashboard - Lead counts:', {
+  // Debug: Log lead counts and filtering
+  console.log('TeamLeadDashboard - Debug filtering:', {
+    currentUserId: currentUser?.id,
     totalLeads: leads.length,
     teamLeads: teamLeads.length,
     unassignedLeads: unassignedLeads.length,
     myLeads: myLeads.length,
-    currentUserId: currentUser?.id,
     teamStats
   });
 
@@ -116,11 +127,13 @@ const TeamLeadDashboard = ({
   };
 
   const handleUpdateLead = async (leadId: string, updatedData: Partial<Lead>) => {
+    console.log('TeamLeadDashboard - handleUpdateLead called:', { leadId, updatedData });
     setIsSubmitting(true);
     try {
       await onUpdateLead?.(leadId, updatedData);
+      console.log('TeamLeadDashboard - Lead updated successfully');
     } catch (error) {
-      console.error("Error updating lead:", error);
+      console.error("TeamLeadDashboard - Error updating lead:", error);
       throw error;
     } finally {
       setIsSubmitting(false);
@@ -164,6 +177,34 @@ const TeamLeadDashboard = ({
               Assign Selected ({selectedLeads.length})
             </Button>
           )}
+          
+          {/* Content Dropdown Menu */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button className="gradient-primary text-white shadow-glow">
+                <FileText className="h-4 w-4 mr-2" />
+                Content
+                <ChevronDown className="h-4 w-4 ml-2" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem 
+                onClick={() => setShowEmailLibrary(true)}
+                className="cursor-pointer"
+              >
+                <FileText className="h-4 w-4 mr-2" />
+                Email Library
+              </DropdownMenuItem>
+              <DropdownMenuItem 
+                onClick={() => setShowImagesDocuments(true)}
+                className="cursor-pointer"
+              >
+                <Image className="h-4 w-4 mr-2" />
+                Images & Documents
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          
           <Button onClick={onRequestLead} className="gradient-primary text-white shadow-glow">
             <Send className="h-4 w-4 mr-2" />
             Request New Lead
@@ -432,6 +473,46 @@ const TeamLeadDashboard = ({
         userRole="team_lead"
         isSubmitting={isSubmitting}
       />
+
+      {/* Content Modals */}
+      {showEmailLibrary && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-background rounded-lg w-full max-w-6xl max-h-[90vh] overflow-auto">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold">Email Library</h2>
+                <Button variant="outline" onClick={() => setShowEmailLibrary(false)}>
+                  Close
+                </Button>
+              </div>
+              <EmailLibrary 
+                leads={teamLeads} 
+                userRole="team_lead" 
+                currentUser={{ id: currentUser.id, name: currentUser.username, email: currentUser.email }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showImagesDocuments && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-background rounded-lg w-full max-w-6xl max-h-[90vh] overflow-auto">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-bold">Images & Documents</h2>
+                <Button variant="outline" onClick={() => setShowImagesDocuments(false)}>
+                  Close
+                </Button>
+              </div>
+              <ImagesDocuments 
+                userRole="team_lead" 
+                currentUser={{ id: currentUser.id, name: currentUser.username, email: currentUser.email }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

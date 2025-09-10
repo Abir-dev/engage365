@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,7 +38,14 @@ const LeadDetailsModal = ({
   onEdit,
   userRole = 'employee' 
 }: LeadDetailsModalProps) => {
-  if (!lead) return null;
+  const [currentLead, setCurrentLead] = useState<ExtendedLead | null>(lead);
+
+  // Update currentLead when lead prop changes
+  useEffect(() => {
+    setCurrentLead(lead);
+  }, [lead]);
+
+  if (!currentLead) return null;
 
   const getInitials = (name: string | undefined) => {
     if (!name) return '??';
@@ -105,7 +113,7 @@ const LeadDetailsModal = ({
               {(userRole === 'admin' || userRole === 'team_lead') && onEdit && (
                 <Button 
                   size="sm" 
-                  onClick={() => onEdit(lead)}
+                  onClick={() => onEdit(currentLead)}
                   className="gradient-primary text-white mr-5 mt-1"
                 >
                   <Edit className="h-4 w-4 mr-2" />
@@ -128,15 +136,15 @@ const LeadDetailsModal = ({
                 <div className="flex items-start space-x-4">
                   <Avatar className="h-16 w-16">
                     <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xl">
-                      {getInitials((lead.customerName || lead.name || `${lead.firstName || ''} ${lead.lastName || ''}`.trim()))}
+                      {getInitials((currentLead.customerName || currentLead.name || `${currentLead.firstName || ''} ${currentLead.lastName || ''}`.trim()))}
                     </AvatarFallback>
                   </Avatar>
                   <div className="flex-1 space-y-3">
                     <div>
-                      <h2 className="text-2xl font-bold text-foreground">{lead.customerName || lead.name || `${lead.firstName || ''} ${lead.lastName || ''}`.trim()}</h2>
+                      <h2 className="text-2xl font-bold text-foreground">{currentLead.customerName || currentLead.name || `${currentLead.firstName || ''} ${currentLead.lastName || ''}`.trim()}</h2>
                     </div>
                     <div className="flex items-center space-x-3">
-                      <StatusBadge status={(lead.currentStatus as any) || (lead.status as any)} />
+                      <StatusBadge status={(currentLead.currentStatus as any) || (currentLead.status as any)} />
                     </div>
                   </div>
                 </div>
@@ -159,7 +167,7 @@ const LeadDetailsModal = ({
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Email Address</p>
-                      <p className="font-medium">{lead.emailId || '—'}</p>
+                      <p className="font-medium">{currentLead.emailId || '—'}</p>
                     </div>
                   </div>
                   
@@ -169,17 +177,17 @@ const LeadDetailsModal = ({
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Phone Number</p>
-                      <p className="font-medium">{lead.contactNumber || 'Not provided'}</p>
+                      <p className="font-medium">{currentLead.contactNumber || 'Not provided'}</p>
                     </div>
                   </div>
-                  {lead.alternativeNo && (
+                  {currentLead.alternativeNo && (
                     <div className="flex items-center space-x-3">
                       <div className="p-2 bg-green-100 rounded-lg">
                         <Phone className="h-4 w-4 text-green-600" />
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Alternate Number</p>
-                        <p className="font-medium">{lead.alternativeNo}</p>
+                        <p className="font-medium">{currentLead.alternativeNo}</p>
                       </div>
                     </div>
                   )}
@@ -192,28 +200,28 @@ const LeadDetailsModal = ({
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground">Lead Type</p>
-                      <p className="font-medium">{lead.leadType || '—'}</p>
+                      <p className="font-medium">{currentLead.leadType || '—'}</p>
                     </div>
                   </div>
-                  {lead.productOfInterest && (
+                  {currentLead.productOfInterest && (
                     <div className="flex items-center space-x-3">
                       <div className="p-2 bg-orange-100 rounded-lg">
                         <Tag className="h-4 w-4 text-orange-600" />
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Product of Interest</p>
-                        <p className="font-medium">{lead.productOfInterest}</p>
+                        <p className="font-medium">{currentLead.productOfInterest}</p>
                       </div>
                     </div>
                   )}
-                  {(lead.education || lead.passOutYear) && (
+                  {(currentLead.education || currentLead.passOutYear) && (
                     <div className="flex items-center space-x-3">
                       <div className="p-2 bg-orange-100 rounded-lg">
                         <Tag className="h-4 w-4 text-orange-600" />
                       </div>
                       <div>
                         <p className="text-sm text-muted-foreground">Education</p>
-                        <p className="font-medium">{lead.education || '—'}{lead.passOutYear ? ` • ${lead.passOutYear}` : ''}</p>
+                        <p className="font-medium">{currentLead.education || '—'}{currentLead.passOutYear ? ` • ${currentLead.passOutYear}` : ''}</p>
                       </div>
                     </div>
                   )}
@@ -222,14 +230,14 @@ const LeadDetailsModal = ({
             </Card>
 
             {/* Remarks Section */}
-            {lead.remarks && (
+            {currentLead.remarks && (
               <Card>
                 <CardHeader>
                   <CardTitle className="text-lg">Remarks</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="bg-muted/30 rounded-lg p-4">
-                    <p className="text-foreground whitespace-pre-wrap">{lead.remarks}</p>
+                    <p className="text-foreground whitespace-pre-wrap">{currentLead.remarks}</p>
                   </div>
                 </CardContent>
               </Card>
@@ -246,59 +254,59 @@ const LeadDetailsModal = ({
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Lead ID</span>
-                    <span className="font-medium">{lead.leadId || '—'}</span>
+                    <span className="font-medium">{currentLead.leadId || '—'}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Date</span>
-                    <span className="font-medium">{lead.date ? new Date(lead.date).toLocaleDateString() : '—'}</span>
+                    <span className="font-medium">{currentLead.date ? new Date(currentLead.date).toLocaleDateString() : '—'}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Follow-up Date</span>
-                    <span className="font-medium">{lead.followUpDate ? new Date(lead.followUpDate).toLocaleDateString() : '—'}</span>
+                    <span className="font-medium">{currentLead.followUpDate ? new Date(currentLead.followUpDate).toLocaleDateString() : '—'}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Current Status</span>
-                    <span className="font-medium">{(lead.currentStatus as any) || '—'}</span>
+                    <span className="font-medium">{(currentLead.currentStatus as any) || '—'}</span>
                   </div>
                 </div>
                 
                 {/* User Information Section */}
                 <div className="pt-3 border-t border-border space-y-3">
                   {/* Owner Information */}
-                  {lead.owner && (
+                  {currentLead.owner && (
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-2">
                         <Users className="h-4 w-4 text-muted-foreground" />
                         <span className="text-sm text-muted-foreground">Owner</span>
                       </div>
                       <span className="font-medium text-primary">
-                        {typeof lead.owner === 'string' ? lead.owner : (lead.owner as any).username}
+                        {typeof currentLead.owner === 'string' ? currentLead.owner : (currentLead.owner as any).username}
                       </span>
                     </div>
                   )}
                   
                   {/* Last Modified By Information */}
-                  {lead.modifiedUser && (
+                  {currentLead.modifiedUser && (
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-2">
                         <UserCheck className="h-4 w-4 text-muted-foreground" />
                         <span className="text-sm text-muted-foreground">Last Modified By</span>
                       </div>
                       <span className="font-medium text-primary">
-                        {lead.modifiedUser.username}
+                        {currentLead.modifiedUser.username}
                       </span>
                     </div>
                   )}
                   
                   {/* Created By Information */}
-                  {lead.createdBy && (
+                  {currentLead.createdBy && (
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-2">
                         <User className="h-4 w-4 text-muted-foreground" />
                         <span className="text-sm text-muted-foreground">Created By</span>
                       </div>
                       <span className="font-medium text-primary">
-                        {lead.createdBy.username}
+                        {currentLead.createdBy.username}
                       </span>
                     </div>
                   )}
@@ -362,10 +370,10 @@ const LeadDetailsModal = ({
                 <div className="w-4 h-4 bg-muted-foreground rounded-full mb-3"></div>
                 <div className="space-y-1">
                   <p className="text-sm font-medium">Created</p>
-                  <p className="text-xs text-muted-foreground">{formatDate(lead.createdAt)}</p>
-                  <p className="text-xs text-muted-foreground">{getTimeSince(lead.createdAt)}</p>
-                  {lead.createdBy && (
-                    <p className="text-xs text-primary font-medium">by {lead.createdBy.username}</p>
+                  <p className="text-xs text-muted-foreground">{formatDate(currentLead.createdAt)}</p>
+                  <p className="text-xs text-muted-foreground">{getTimeSince(currentLead.createdAt)}</p>
+                  {currentLead.createdBy && (
+                    <p className="text-xs text-primary font-medium">by {currentLead.createdBy.username}</p>
                   )}
                 </div>
               </div>
@@ -384,10 +392,10 @@ const LeadDetailsModal = ({
                 <div className="w-4 h-4 bg-primary rounded-full mb-3"></div>
                 <div className="space-y-1">
                   <p className="text-sm font-medium">Last Updated</p>
-                  <p className="text-xs text-muted-foreground">{formatDate(lead.updatedAt)}</p>
-                  <p className="text-xs text-muted-foreground">{getTimeSince(lead.updatedAt)}</p>
-                  {lead.modifiedUser && (
-                    <p className="text-xs text-primary font-medium">by {lead.modifiedUser.username}</p>
+                  <p className="text-xs text-muted-foreground">{formatDate(currentLead.updatedAt)}</p>
+                  <p className="text-xs text-muted-foreground">{getTimeSince(currentLead.updatedAt)}</p>
+                  {currentLead.modifiedUser && (
+                    <p className="text-xs text-primary font-medium">by {currentLead.modifiedUser.username}</p>
                   )}
                 </div>
               </div>

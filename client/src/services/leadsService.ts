@@ -290,11 +290,14 @@ export const updateLead = async (leadId: string, updatedData: Partial<Lead>, use
       leadModifiedBy: userId
     };
     
+    // Get token from sessionStorage (primary) or localStorage (fallback)
+    const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    
     const response = await fetch(url, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+        'Authorization': `Bearer ${token}`,
       },
       body: JSON.stringify(dataToSend),
     });
