@@ -21,6 +21,7 @@ import {
   approveLead,
   rejectLead,
   assignLeads,
+  unassignLeads,
   Lead as ApiLead,
   AnalyticsData,
   TeamMember,
@@ -311,6 +312,44 @@ const AppContent = () => {
     }
   };
 
+  const handleUnassignLeads = async (
+    leadIds: string[],
+    unassigneeId: string,
+    notes?: string
+  ) => {
+    try {
+      await unassignLeads(leadIds, unassigneeId, notes);
+
+      const unassignee =
+        teamMembers.find((u) => u.id === unassigneeId) ||
+        mockUsers.find((u) => u.id === unassigneeId);
+
+      setLeads((prev) =>
+        prev.map((lead) =>
+          leadIds.includes(lead.id)
+            ? {
+                ...lead,
+                owner: lead.createdBy?.username || "Unassigned",
+                updatedAt: new Date().toISOString(),
+              }
+            : lead
+        )
+      );
+
+      toast({
+        title: "Leads Unassigned",
+        description: `${leadIds.length} lead(s) unassigned from ${unassignee?.name}`,
+      });
+    } catch (error) {
+      console.error("Error unassigning leads:", error);
+      toast({
+        title: "Error",
+        description: "Failed to unassign leads. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleViewLead = (lead: Lead) => {
     toast({
       title: "Opening Lead Details",
@@ -519,6 +558,7 @@ const AppContent = () => {
               onCreateLead={handleCreateLead}
               onCreateEmployee={handleCreateEmployee}
               onAssignLeads={handleAssignLeads}
+              onUnassignLeads={handleUnassignLeads}
               onDeleteLead={handleDeleteLead}
               onRefreshLeads={handleRefreshLeads}
             />
@@ -531,6 +571,7 @@ const AppContent = () => {
                 currentUser={user}
                 teamMembers={teamMembers}
                 onAssignLeads={handleAssignLeads}
+                onUnassignLeads={handleUnassignLeads}
                 onViewLead={handleViewLead}
                 onEditLead={handleEditLead}
                 onUpdateLead={handleUpdateLead}

@@ -47,6 +47,14 @@ router.get('/', async (req, res) => {
             role: true
           }
         },
+        accessibleBy: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },  
         Notes: {
           include: {
             createdBy: {
@@ -105,6 +113,48 @@ router.get('/all', async (req, res) => {
             username: true,
             email: true,
             role: true
+          }
+        },
+        modifiedUser: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },
+        accessibleBy: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },  
+        Notes: {
+          include: {
+            createdBy: {
+              select: {
+                id: true,
+                username: true
+              }
+            }
+          }
+        },
+        CallReview: {
+          include: {
+            sumbittedBy: {
+              select: {
+                id: true,
+                username: true
+              }
+            },
+            reviewedBy: {
+              select: {
+                id: true,
+                username: true
+              }
+            }
           }
         }
       },
@@ -1032,6 +1082,241 @@ router.post('/assign', async (req, res) => {
       code: error?.code,
       leadIds: req.body?.leadIds || [],
       assigneeId: req.body?.assigneeId || null
+    });
+  }
+});
+
+// POST /api/leads/unassign - Unassign leads from a user
+router.post('/unassign', async (req, res) => {
+  try {
+    const { leadIds, unassigneeId, notes } = req.body;
+
+    if (!leadIds || !Array.isArray(leadIds) || leadIds.length === 0) {
+      return res.status(400).json({ error: 'leadIds array is required and must not be empty' });
+    }
+
+    if (!unassigneeId || typeof unassigneeId !== 'string') {
+      return res.status(400).json({ error: 'unassigneeId is required' });
+    }
+
+    // Verify the unassignee exists
+    const unassignee = await prisma.user.findUnique({
+      where: { id: unassigneeId },
+      select: { id: true, username: true, role: true }
+    });
+
+    if (!unassignee) {
+      return res.status(404).json({ error: 'Unassignee not found' });
+    }
+
+    // Verify all leads exist
+    const existingLeads = await prisma.leads.findMany({
+      where: {
+        id: { in: leadIds }
+      },
+      select: { id: true }
+    });
+
+    logger.info(`Found ${existingLeads.length} leads out of ${leadIds.length} requested for unassignment`);
+
+    if (existingLeads.length !== leadIds.length) {
+      const foundIds = existingLeads.map(lead => lead.id);
+      const missingIds = leadIds.filter(id => !foundIds.includes(id));
+      logger.error(`Missing leads: ${missingIds.join(', ')}`);
+      return res.status(404).json({ 
+        error: 'One or more leads not found',
+        missingLeads: missingIds
+      });
+    }
+
+    // Update each lead to remove the unassignee from accessibleBy and reset owner
+    // Use a transaction to ensure all updates succeed or fail together
+    const unassignmentResults: Array<{
+      leadId: string;
+      success: boolean;
+      message?: string;
+      error?: string;
+    }> = [];
+    
+    await prisma.$transaction(async (tx) => {
+      for (const leadId of leadIds) {
+        try {
+          logger.info(`Unassigning lead ${leadId} from user ${unassigneeId}`);
+          
+          // First, get the existing lead with all accessibleBy users and their roles
+          const existingLead = await tx.leads.findUnique({
+            where: { id: leadId },
+            include: {
+              accessibleBy: {
+                select: { id: true, username: true, role: true }
+              },
+              createdBy: {
+                select: { id: true, username: true, role: true }
+              }
+            }
+          });
+
+          if (!existingLead) {
+            throw new Error(`Lead ${leadId} not found during unassignment`);
+          }
+
+          // Check if the unassignee is in accessibleBy
+          const isAccessible = existingLead.accessibleBy.some(user => user.id === unassigneeId);
+          
+          if (!isAccessible) {
+            logger.info(`User ${unassigneeId} is not assigned to lead ${leadId}, skipping unassignment`);
+            unassignmentResults.push({
+              leadId,
+              success: true,
+              message: `User ${unassigneeId} was not assigned to lead ${leadId}, no action needed`
+            });
+            continue;
+          }
+
+          // Remove the unassignee from accessibleBy
+          await tx.leads.update({
+            where: { id: leadId },
+            data: {
+              accessibleBy: {
+                disconnect: { id: unassigneeId }
+              },
+              // Reset owner to the creator if the unassignee was the owner
+              ownerId: existingLead.ownerId === unassigneeId ? existingLead.createdById : existingLead.ownerId
+            }
+          });
+          
+          unassignmentResults.push({
+            leadId,
+            success: true,
+            message: `Successfully unassigned lead ${leadId} from user ${unassigneeId} (${unassignee.role})`
+          });
+          
+          logger.info(`Successfully unassigned lead ${leadId} from user ${unassigneeId} (${unassignee.role})`);
+          
+        } catch (error: any) {
+          logger.error(`Failed to unassign lead ${leadId} from user ${unassigneeId}:`, error);
+          unassignmentResults.push({
+            leadId,
+            success: false,
+            error: error.message || 'Unknown error occurred'
+          });
+          throw error; // Re-throw to rollback transaction
+        }
+      }
+    });
+
+    // Create unassignment notes if provided
+    if (notes && notes.trim()) {
+      const notePromises = leadIds.map(leadId =>
+        prisma.notes.create({
+          data: {
+            content: `Lead unassigned from ${unassignee.username}. ${notes}`,
+            leadId: leadId,
+            createdById: unassigneeId
+          }
+        })
+      );
+
+      await Promise.all(notePromises);
+    }
+
+    // Verify the unassignment was successful
+    const updatedLeads = await prisma.leads.findMany({
+      where: {
+        id: { in: leadIds }
+      },
+      include: {
+        owner: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            role: true
+          }
+        },
+        accessibleBy: {
+          select: { id: true, username: true, role: true }
+        }
+      }
+    });
+
+    logger.info(`Unassignment verification: ${updatedLeads.length} leads updated`);
+    updatedLeads.forEach(lead => {
+      const accessibleByInfo = lead.accessibleBy.map(u => `${u.username}(${u.role})`).join(', ');
+      logger.info(`Lead ${lead.id}: owner=${lead.owner?.username || 'None'} (${lead.ownerId}), accessibleBy=${accessibleByInfo}`);
+    });
+
+    // Count successful unassignments
+    const successfulUnassignments = unassignmentResults.filter(result => result.success).length;
+    const failedUnassignments = unassignmentResults.filter(result => !result.success);
+
+    res.json({ 
+      message: `Successfully unassigned ${successfulUnassignments} out of ${leadIds.length} lead(s) from ${unassignee.username}`,
+      unassignedLeads: leadIds,
+      unassignee: {
+        id: unassignee.id,
+        username: unassignee.username
+      },
+      unassignmentResults: unassignmentResults,
+      summary: {
+        total: leadIds.length,
+        successful: successfulUnassignments,
+        failed: failedUnassignments.length,
+        failures: failedUnassignments
+      },
+      verification: {
+        totalUpdated: updatedLeads.length,
+        leads: updatedLeads.map(lead => ({
+          id: lead.id,
+          ownerId: lead.ownerId,
+          owner: lead.owner ? {
+            id: lead.owner.id,
+            username: lead.owner.username,
+            email: lead.owner.email,
+            role: lead.owner.role
+          } : null,
+          accessibleBy: lead.accessibleBy.map(u => ({ username: u.username, role: u.role }))
+        }))
+      }
+    });
+
+  } catch (error: any) {
+    logger.error("Error in unassignLeads controller:", error);
+    
+    // Provide more detailed error information
+    let errorMessage = "Failed to unassign leads";
+    let statusCode = 500;
+    
+    if (error?.message) {
+      errorMessage = error.message;
+    }
+    
+    // Check for specific Prisma errors
+    if (error?.code) {
+      switch (error.code) {
+        case 'P2002':
+          errorMessage = "Database constraint violation - user may not be assigned to some leads";
+          statusCode = 409;
+          break;
+        case 'P2025':
+          errorMessage = "One or more leads not found";
+          statusCode = 404;
+          break;
+        case 'P2003':
+          errorMessage = "Invalid user ID provided";
+          statusCode = 400;
+          break;
+        default:
+          errorMessage = `Database error: ${error.code}`;
+      }
+    }
+    
+    res.status(statusCode).json({ 
+      error: errorMessage,
+      details: error?.message,
+      code: error?.code,
+      leadIds: req.body?.leadIds || [],
+      unassigneeId: req.body?.unassigneeId || null
     });
   }
 });

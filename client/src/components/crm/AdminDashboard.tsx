@@ -42,6 +42,7 @@ import CreateEmployeeModal from "./CreateEmployeeModal";
 import LeadDetailsModal from "./LeadDetailsModal";
 import EditLeadModal from "./EditLeadModal";
 import AssignLeadModal, { TeamMember } from "./AssignLeadModal";
+import UnassignLeadModal from "./UnassignLeadModal";
 import StatusBadge, { LeadStatus } from "./StatusBadge";
 import LeadTimeline from "./LeadTimeline";
 import { deleteLead, Lead } from "@/services/leadsService";
@@ -64,7 +65,7 @@ import RefreshButton from "@/components/common/RefreshButton";
 import ExtractFromSheetModal from "./ExtractFromSheetModal";
 import EmailLibrary from "./EmailLibrary";
 import ImagesDocuments from "./ImagesDocuments";
-import { FileSpreadsheet, FileText, Image } from "lucide-react";
+import { FileSpreadsheet, FileText, Image, UserX } from "lucide-react";
 
 // Define AnalyticsData type
 interface AnalyticsData {
@@ -95,6 +96,11 @@ interface AdminDashboardProps {
     assigneeId: string,
     notes?: string
   ) => Promise<void>;
+  onUnassignLeads?: (
+    leadIds: string[],
+    unassigneeId: string,
+    notes?: string
+  ) => Promise<void>;
   onDeleteLead?: (leadId: string) => void;
   onRefreshLeads?: () => Promise<void>;
 }
@@ -112,6 +118,7 @@ const AdminDashboard = ({
   onCreateLead,
   onCreateEmployee,
   onAssignLeads,
+  onUnassignLeads,
   onDeleteLead,
   onRefreshLeads,
 }: AdminDashboardProps) => {
@@ -125,6 +132,7 @@ const AdminDashboard = ({
     null
   );
   const [showAssignModal, setShowAssignModal] = useState(false);
+  const [showUnassignModal, setShowUnassignModal] = useState(false);
   const [showCreateLeadModal, setShowCreateLeadModal] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [leadToDelete, setLeadToDelete] = useState<Lead | null>(null);
@@ -184,6 +192,29 @@ const AdminDashboard = ({
       setShowAssignModal(false);
     } catch (error) {
       console.error("Error assigning leads:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleBulkUnassign = () => {
+    if (selectedLeads.length > 0) {
+      setShowUnassignModal(true);
+    }
+  };
+
+  const handleUnassignLeads = async (
+    leadIds: string[],
+    unassigneeId: string,
+    notes?: string
+  ) => {
+    setIsSubmitting(true);
+    try {
+      await onUnassignLeads?.(leadIds, unassigneeId, notes);
+      setSelectedLeads([]);
+      setShowUnassignModal(false);
+    } catch (error) {
+      console.error("Error unassigning leads:", error);
     } finally {
       setIsSubmitting(false);
     }
@@ -593,14 +624,19 @@ const AdminDashboard = ({
                 )}
                 {selectedLeads.length > 0 && (
                   <div className="flex items-center space-x-2">
-                    <Button size="sm" onClick={handleBulkAssign}>
+                    <Button size="sm" onClick={handleBulkAssign} disabled={isSubmitting}>
                       <Settings className="h-4 w-4 mr-2" />
                       Assign ({selectedLeads.length})
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={handleBulkUnassign} disabled={isSubmitting}>
+                      <UserX className="h-4 w-4 mr-2" />
+                      Unassign ({selectedLeads.length})
                     </Button>
                     <Button 
                       size="sm" 
                       variant="destructive"
                       onClick={handleBulkDelete}
+                      disabled={isSubmitting}
                     >
                       <Trash2 className="h-4 w-4 mr-2" />
                       Delete All ({selectedLeads.length})
@@ -670,14 +706,19 @@ const AdminDashboard = ({
                 )}
                 {selectedLeads.length > 0 && (
                   <div className="flex items-center space-x-2">
-                    <Button size="sm" onClick={handleBulkAssign}>
+                    <Button size="sm" onClick={handleBulkAssign} disabled={isSubmitting}>
                       <Settings className="h-4 w-4 mr-2" />
                       Assign ({selectedLeads.length})
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={handleBulkUnassign} disabled={isSubmitting}>
+                      <UserX className="h-4 w-4 mr-2" />
+                      Unassign ({selectedLeads.length})
                     </Button>
                     <Button 
                       size="sm" 
                       variant="destructive"
                       onClick={handleBulkDelete}
+                      disabled={isSubmitting}
                     >
                       <Trash2 className="h-4 w-4 mr-2" />
                       Delete All ({selectedLeads.length})
@@ -737,6 +778,18 @@ const AdminDashboard = ({
         isOpen={showAssignModal}
         onClose={() => setShowAssignModal(false)}
         onAssignLeads={handleAssignLeads}
+        userRole="admin"
+        isSubmitting={isSubmitting}
+      />
+
+      <UnassignLeadModal
+        leads={selectedLeads
+          .map((id) => leads.find((lead) => lead.id === id))
+          .filter((lead): lead is Lead => Boolean(lead))}
+        teamMembers={teamMembers}
+        isOpen={showUnassignModal}
+        onClose={() => setShowUnassignModal(false)}
+        onUnassignLeads={handleUnassignLeads}
         userRole="admin"
         isSubmitting={isSubmitting}
       />

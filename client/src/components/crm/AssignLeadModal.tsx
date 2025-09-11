@@ -108,9 +108,9 @@ const AssignLeadModal = ({
   };
 
   const getCapacityStatus = (member: TeamMember) => {
-    const current = member.currentLeads || 0;
-    const max = member.maxCapacity || 20; // Default capacity
-    const percentage = Math.round((current / max) * 100);
+    const selected = leads.length; // Number of selected leads
+    const total = 200; // Fixed total leads in dashboard
+    const percentage = Math.round((selected / total) * 100);
     
     if (percentage >= 90) {
       return { status: 'high', color: 'text-red-600 bg-red-50', label: 'High Load' };
@@ -129,8 +129,8 @@ const AssignLeadModal = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[600px] bg-card">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-[600px] bg-card max-h-[90vh] flex flex-col">
+        <DialogHeader className="flex-shrink-0">
           <DialogTitle className="text-xl font-semibold flex items-center">
             <Users className="h-5 w-5 mr-2 text-primary" />
             Assign Leads to Team Member
@@ -141,7 +141,8 @@ const AssignLeadModal = ({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="flex-1 overflow-y-auto pr-2">
+          <form onSubmit={handleSubmit} className="space-y-6">
           {/* Leads Summary */}
           <Card className="border-2 border-primary/20">
             <CardContent className="p-4">
@@ -194,7 +195,7 @@ const AssignLeadModal = ({
               <SelectTrigger className={errors.assignee ? "border-red-500" : ""}>
                 <SelectValue placeholder="Select a team member..." />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="max-h-[300px] overflow-y-auto">
                 {teamMembers.map((member) => {
                   const capacity = getCapacityStatus(member);
                   return (
@@ -231,7 +232,7 @@ const AssignLeadModal = ({
                   <div className="flex items-center justify-between">
                     <strong>Assigning to: {selectedAssigneeInfo.name}</strong>
                     <Badge className={getCapacityStatus(selectedAssigneeInfo).color}>
-                      {selectedAssigneeInfo.currentLeads || 0} / {selectedAssigneeInfo.maxCapacity || 20} leads
+                      {leads.length} / 200 leads
                     </Badge>
                   </div>
                   <div className="flex items-center space-x-2 text-sm">
@@ -270,36 +271,39 @@ const AssignLeadModal = ({
             </Alert>
           )}
 
-          {/* Form Actions */}
-          <div className="flex justify-end space-x-3 pt-4 border-t">
-            <Button 
-              type="button" 
-              variant="outline" 
-              onClick={onClose}
-              disabled={isSubmitting || isValidating}
-            >
-              <X className="h-4 w-4 mr-2" />
-              Cancel
-            </Button>
-            <Button 
-              type="submit" 
-              disabled={isSubmitting || isValidating || !selectedAssignee}
-              className="gradient-primary text-white min-w-[140px]"
-            >
-              {isSubmitting || isValidating ? (
-                <div className="flex items-center">
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                  Assigning...
-                </div>
-              ) : (
-                <>
-                  <Check className="h-4 w-4 mr-2" />
-                  Assign Lead{leads.length > 1 ? 's' : ''}
-                </>
-              )}
-            </Button>
-          </div>
-        </form>
+          </form>
+        </div>
+
+        {/* Form Actions - Fixed at bottom */}
+        <div className="flex-shrink-0 flex justify-end space-x-3 pt-4 border-t bg-card">
+          <Button 
+            type="button" 
+            variant="outline" 
+            onClick={onClose}
+            disabled={isSubmitting || isValidating}
+          >
+            <X className="h-4 w-4 mr-2" />
+            Cancel
+          </Button>
+          <Button 
+            type="submit" 
+            disabled={isSubmitting || isValidating || !selectedAssignee}
+            className="gradient-primary text-white min-w-[140px]"
+            onClick={handleSubmit}
+          >
+            {isSubmitting || isValidating ? (
+              <div className="flex items-center">
+                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                Assigning...
+              </div>
+            ) : (
+              <>
+                <Check className="h-4 w-4 mr-2" />
+                Assign Lead{leads.length > 1 ? 's' : ''}
+              </>
+            )}
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   );

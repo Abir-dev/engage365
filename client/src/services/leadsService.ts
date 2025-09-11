@@ -380,6 +380,27 @@ export const assignLeads = async (leadIds: string[], assigneeId: string, notes?:
   }
 };
 
+// Unassign leads from team member
+export const unassignLeads = async (leadIds: string[], unassigneeId: string, notes?: string): Promise<void> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/leads/unassign`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+      body: JSON.stringify({ leadIds, unassigneeId, notes }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to unassign leads: ${response.statusText}`);
+    }
+  } catch (error) {
+    console.error('Error unassigning leads:', error);
+    throw error;
+  }
+};
+
 // Fetch timeline events for leads
 export const fetchTimelineEvents = async (userId?: string): Promise<any[]> => {
   try {

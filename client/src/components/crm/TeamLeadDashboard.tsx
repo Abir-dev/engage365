@@ -9,10 +9,11 @@ import CallReviewForm from "./CallReviewForm";
 import LeadDetailsModal from "./LeadDetailsModal";
 import EditLeadModal from "./EditLeadModal";
 import AssignLeadModal, { TeamMember } from "./AssignLeadModal";
+import UnassignLeadModal from "./UnassignLeadModal";
 import LeadTimeline from "./LeadTimeline";
 import { Lead } from "./LeadCard";
 import StatusBadge from "./StatusBadge";
-import { Users, Target, Phone, UserCheck, Settings, Send, FileText, Image, ChevronDown } from "lucide-react";
+import { Users, Target, Phone, UserCheck, Settings, Send, FileText, Image, ChevronDown, UserX } from "lucide-react";
 import RefreshButton from "../common/RefreshButton";
 import EmailLibrary from "./EmailLibrary";
 import ImagesDocuments from "./ImagesDocuments";
@@ -35,6 +36,7 @@ interface TeamLeadDashboardProps {
   currentUser: { id: string; username: string; email?: string };
   teamMembers: TeamMember[];
   onAssignLeads?: (leadIds: string[], assigneeId: string, notes?: string) => Promise<void>;
+  onUnassignLeads?: (leadIds: string[], unassigneeId: string, notes?: string) => Promise<void>;
   onViewLead?: (lead: Lead) => void;
   onEditLead?: (lead: Lead) => void;
   onUpdateLead?: (leadId: string, updatedData: Partial<Lead>) => Promise<void>;
@@ -47,6 +49,7 @@ const TeamLeadDashboard = ({
   currentUser, 
   teamMembers,
   onAssignLeads, 
+  onUnassignLeads,
   onViewLead, 
   onEditLead,
   onUpdateLead,
@@ -61,6 +64,7 @@ const TeamLeadDashboard = ({
   const [selectedLeadForDetails, setSelectedLeadForDetails] = useState<Lead | null>(null);
   const [selectedLeadForEdit, setSelectedLeadForEdit] = useState<Lead | null>(null);
   const [showAssignModal, setShowAssignModal] = useState(false);
+  const [showUnassignModal, setShowUnassignModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showEmailLibrary, setShowEmailLibrary] = useState(false);
   const [showImagesDocuments, setShowImagesDocuments] = useState(false);
@@ -118,6 +122,25 @@ const TeamLeadDashboard = ({
       setShowAssignModal(false);
     } catch (error) {
       console.error("Error assigning leads:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleBulkUnassign = () => {
+    if (selectedLeads.length > 0) {
+      setShowUnassignModal(true);
+    }
+  };
+
+  const handleUnassignLeads = async (leadIds: string[], unassigneeId: string, notes?: string) => {
+    setIsSubmitting(true);
+    try {
+      await onUnassignLeads?.(leadIds, unassigneeId, notes);
+      setSelectedLeads([]);
+      setShowUnassignModal(false);
+    } catch (error) {
+      console.error("Error unassigning leads:", error);
     } finally {
       setIsSubmitting(false);
     }
@@ -313,9 +336,13 @@ const TeamLeadDashboard = ({
                 </div>
                 {selectedLeads.length > 0 && (
                   <div className="flex items-center space-x-2">
-                    <Button size="sm" onClick={handleBulkAssign}>
+                    <Button size="sm" onClick={handleBulkAssign} disabled={isSubmitting}>
                       <Settings className="h-4 w-4 mr-2" />
                       Assign ({selectedLeads.length})
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={handleBulkUnassign} disabled={isSubmitting}>
+                      <UserX className="h-4 w-4 mr-2" />
+                      Unassign ({selectedLeads.length})
                     </Button>
                   </div>
                 )}
@@ -350,9 +377,13 @@ const TeamLeadDashboard = ({
                 </div>
                 {selectedLeads.length > 0 && (
                   <div className="flex items-center space-x-2">
-                    <Button size="sm" onClick={handleBulkAssign}>
+                    <Button size="sm" onClick={handleBulkAssign} disabled={isSubmitting}>
                       <Settings className="h-4 w-4 mr-2" />
                       Assign ({selectedLeads.length})
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={handleBulkUnassign} disabled={isSubmitting}>
+                      <UserX className="h-4 w-4 mr-2" />
+                      Unassign ({selectedLeads.length})
                     </Button>
                   </div>
                 )}
@@ -386,9 +417,13 @@ const TeamLeadDashboard = ({
                 <CardTitle className="text-lg font-semibold">My Leads ({myLeads.length})</CardTitle>
                 {selectedLeads.length > 0 && (
                   <div className="flex items-center space-x-2">
-                    <Button size="sm" onClick={handleBulkAssign}>
+                    <Button size="sm" onClick={handleBulkAssign} disabled={isSubmitting}>
                       <Settings className="h-4 w-4 mr-2" />
                       Assign ({selectedLeads.length})
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={handleBulkUnassign} disabled={isSubmitting}>
+                      <UserX className="h-4 w-4 mr-2" />
+                      Unassign ({selectedLeads.length})
                     </Button>
                   </div>
                 )}
@@ -477,6 +512,16 @@ const TeamLeadDashboard = ({
         isOpen={showAssignModal}
         onClose={() => setShowAssignModal(false)}
         onAssignLeads={handleAssignLeads}
+        userRole="team_lead"
+        isSubmitting={isSubmitting}
+      />
+
+      <UnassignLeadModal
+        leads={selectedLeads.map(id => leads.find(lead => lead.id === id)).filter(Boolean) as Lead[]}
+        teamMembers={teamMembers}
+        isOpen={showUnassignModal}
+        onClose={() => setShowUnassignModal(false)}
+        onUnassignLeads={handleUnassignLeads}
         userRole="team_lead"
         isSubmitting={isSubmitting}
       />
