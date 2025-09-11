@@ -188,7 +188,6 @@ const ImagesDocuments = ({ userRole, currentUser }: ImagesDocumentsProps) => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-foreground">Images & Documents</h2>
           <p className="text-muted-foreground">
             Manage company assets and documents for email attachments
           </p>

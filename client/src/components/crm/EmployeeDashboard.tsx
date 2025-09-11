@@ -21,6 +21,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface EmployeeDashboardProps {
   leads: Lead[];
@@ -436,44 +443,46 @@ const EmployeeDashboard = ({
       />
 
       {/* Content Modals */}
-      {showEmailLibrary && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-background rounded-lg w-full max-w-6xl max-h-[90vh] overflow-auto">
-            <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-bold">Email Library</h2>
-                <Button variant="outline" onClick={() => setShowEmailLibrary(false)}>
-                  Close
-                </Button>
-              </div>
-              <EmailLibrary 
-                leads={myLeads} 
-                userRole="employee" 
-                currentUser={currentUser}
-              />
-            </div>
+      <Dialog open={showEmailLibrary} onOpenChange={setShowEmailLibrary}>
+        <DialogContent className="sm:max-w-7xl bg-card max-h-[90vh] overflow-hidden">
+          <DialogHeader className="px-1">
+            <DialogTitle className="text-2xl font-bold flex items-center">
+              <FileText className="h-6 w-6 mr-2 text-blue-500" />
+              Email Library
+            </DialogTitle>
+            <DialogDescription>
+              Send emails to your leads with email addresses
+            </DialogDescription>
+          </DialogHeader>
+          <div className="overflow-auto px-1 max-h-[calc(95vh-120px)]">
+            <EmailLibrary 
+              leads={myLeads} 
+              userRole="employee" 
+              currentUser={currentUser}
+            />
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
-      {showImagesDocuments && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-background rounded-lg w-full max-w-6xl max-h-[90vh] overflow-auto">
-            <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-bold">Images & Documents</h2>
-                <Button variant="outline" onClick={() => setShowImagesDocuments(false)}>
-                  Close
-                </Button>
-              </div>
-              <ImagesDocuments 
-                userRole="employee" 
-                currentUser={currentUser}
-              />
-            </div>
+      <Dialog open={showImagesDocuments} onOpenChange={setShowImagesDocuments}>
+        <DialogContent className="sm:max-w-7xl bg-card max-h-[95vh] overflow-hidden">
+          <DialogHeader className="px-1">
+            <DialogTitle className="text-2xl font-bold flex items-center">
+              <Image className="h-6 w-6 mr-2 text-green-500" />
+              Images & Documents
+            </DialogTitle>
+            <DialogDescription>
+              Manage company assets and documents for email attachments
+            </DialogDescription>
+          </DialogHeader>
+          <div className="overflow-auto px-1 max-h-[calc(95vh-120px)]">
+            <ImagesDocuments 
+              userRole="employee" 
+              currentUser={currentUser}
+            />
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

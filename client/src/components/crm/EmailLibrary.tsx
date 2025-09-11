@@ -184,7 +184,6 @@ ${currentUser?.name || 'Your Team'}`
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-foreground">Email Library</h2>
           <p className="text-muted-foreground">
             Send emails to your leads with email addresses
           </p>

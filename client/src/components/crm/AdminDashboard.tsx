@@ -26,6 +26,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import AnalyticsCards from "./AnalyticsCards";
 import LeadsChart from "./LeadsChart";
 import LeadTable from "./LeadTable";
@@ -752,44 +759,46 @@ const AdminDashboard = ({
       />
 
       {/* Content Modals */}
-      {showEmailLibrary && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-background rounded-lg w-full max-w-6xl max-h-[90vh] overflow-auto">
-            <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-bold">Email Library</h2>
-                <Button variant="outline" onClick={() => setShowEmailLibrary(false)}>
-                  Close
-                </Button>
-              </div>
-              <EmailLibrary 
-                leads={leads} 
-                userRole="admin" 
-                currentUser={currentUserId ? { id: currentUserId, name: "Admin" } : undefined}
-              />
-            </div>
+      <Dialog open={showEmailLibrary} onOpenChange={setShowEmailLibrary}>
+        <DialogContent className="sm:max-w-7xl bg-card max-h-[90vh] overflow-hidden">
+          <DialogHeader className="px-1">
+            <DialogTitle className="text-2xl font-bold flex items-center">
+              <FileText className="h-6 w-6 mr-2 text-blue-500" />
+              Email Library
+            </DialogTitle>
+            <DialogDescription>
+              Send emails to your leads with email addresses
+            </DialogDescription>
+          </DialogHeader>
+          <div className="overflow-auto px-1 max-h-[calc(95vh-120px)]">
+            <EmailLibrary 
+              leads={leads} 
+              userRole="admin" 
+              currentUser={currentUserId ? { id: currentUserId, name: "Admin" } : undefined}
+            />
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
-      {showImagesDocuments && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-background rounded-lg w-full max-w-6xl max-h-[90vh] overflow-auto">
-            <div className="p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-2xl font-bold">Images & Documents</h2>
-                <Button variant="outline" onClick={() => setShowImagesDocuments(false)}>
-                  Close
-                </Button>
-              </div>
-              <ImagesDocuments 
-                userRole="admin" 
-                currentUser={currentUserId ? { id: currentUserId, name: "Admin" } : undefined}
-              />
-            </div>
+      <Dialog open={showImagesDocuments} onOpenChange={setShowImagesDocuments}>
+        <DialogContent className="sm:max-w-7xl bg-card max-h-[95vh] overflow-hidden">
+          <DialogHeader className="px-1">
+            <DialogTitle className="text-2xl font-bold flex items-center">
+              <Image className="h-6 w-6 mr-2 text-green-500" />
+              Images & Documents
+            </DialogTitle>
+            <DialogDescription>
+              Manage company assets and documents for email attachments
+            </DialogDescription>
+          </DialogHeader>
+          <div className="overflow-auto px-1 max-h-[calc(95vh-120px)]">
+            <ImagesDocuments 
+              userRole="admin" 
+              currentUser={currentUserId ? { id: currentUserId, name: "Admin" } : undefined}
+            />
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
