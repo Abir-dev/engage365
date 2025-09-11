@@ -1,6 +1,7 @@
 import express from 'express';
 import prisma from '../config/prisma';
 import logger from '../logger/logger';
+import { LeadStatus, LeadType } from '../generated/prisma';
 
 const router = express.Router();
 
@@ -251,7 +252,7 @@ router.post('/', async (req, res) => {
     };
 
     // Helper function to validate and map lead types
-    const validateLeadType = (leadType: any): string | null => {
+    const validateLeadType = (leadType: any): LeadType | null => {
       if (!leadType) return null;
       
       const validTypes = [
@@ -262,7 +263,7 @@ router.post('/', async (req, res) => {
       const typeStr = leadType.toString().toUpperCase().replace(/[^A-Z0-9]/g, "_");
       
       // Map common variations
-      const typeMap: Record<string, string> = {
+      const typeMap: Record<string, LeadType> = {
         "B2C_STUDENT": "B2C_STUDENT",
         "B2C_STUDENTS": "B2C_STUDENT", 
         "B2B_COMPANY": "B2B_COMPANY",
@@ -285,7 +286,7 @@ router.post('/', async (req, res) => {
     };
 
     // Helper function to validate and map status
-    const validateStatus = (status: any): string | null => {
+    const validateStatus = (status: any): LeadStatus | null => {
       if (!status) return null;
       
       const validStatuses = [
@@ -296,7 +297,7 @@ router.post('/', async (req, res) => {
       
       const statusStr = status.toString().toUpperCase().replace(/[^A-Z0-9]/g, "_");
       
-      const statusMap: Record<string, string> = {
+      const statusMap: Record<string, LeadStatus> = {
         "FRESH_LEAD": "FRESH_LEAD",
         "NEW": "NEW",
         "CALL_AGAIN": "CALL_AGAIN",
