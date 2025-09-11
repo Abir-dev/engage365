@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import StatusBadge, { LeadStatus } from "./StatusBadge";
+import StatusBadge, { LeadStatus, PrismaLeadStatus } from "./StatusBadge";
 import { Lead } from "@/services/leadsService";
 import {
   Search,
@@ -66,7 +66,7 @@ const LeadTable = ({
   teamMembers = [],
 }: LeadTableProps) => {
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState<LeadStatus | "all">("all");
+  const [statusFilter, setStatusFilter] = useState<LeadStatus | PrismaLeadStatus | "all">("all");
   const [ownerFilter, setOwnerFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<keyof Lead>("updatedAt");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
@@ -199,7 +199,7 @@ const LeadTable = ({
 
           <Select
             value={statusFilter}
-            onValueChange={(value: LeadStatus | "all") =>
+            onValueChange={(value: LeadStatus | PrismaLeadStatus | "all") =>
               setStatusFilter(value)
             }
           >
@@ -209,11 +209,17 @@ const LeadTable = ({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Status</SelectItem>
-              <SelectItem value="new">New</SelectItem>
-              <SelectItem value="contacted">Contacted</SelectItem>
-              <SelectItem value="qualified">Qualified</SelectItem>
-              <SelectItem value="lost">Lost</SelectItem>
-              <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="FRESH_LEAD">Fresh Lead</SelectItem>
+              <SelectItem value="NEW">New</SelectItem>
+              <SelectItem value="CALL_AGAIN">Call Again</SelectItem>
+              <SelectItem value="LATER">Later</SelectItem>
+              <SelectItem value="NOT_ATTENDED">Not Attended</SelectItem>
+              <SelectItem value="ALREADY_CONTACTED">Already Contacted</SelectItem>
+              <SelectItem value="ATTENDED">Attended</SelectItem>
+              <SelectItem value="IN_PIPELINE">In Pipeline</SelectItem>
+              <SelectItem value="PROMISED_TO_PAY">Promised to Pay</SelectItem>
+              <SelectItem value="CLOSED">Closed</SelectItem>
+              <SelectItem value="DO_NOT_PICKUP">Do Not Pickup</SelectItem>
             </SelectContent>
           </Select>
 

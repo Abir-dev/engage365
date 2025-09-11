@@ -77,33 +77,37 @@ const EmployeeDashboard = ({
   // Employee can only see leads they created
   const myLeads = leads.filter((lead) => {
     // Filter by createdBy to show only leads created by this employee
-   // const createdById = lead.createdBy?.id;
-   // return createdById === currentUser?.id;
-    return true;
+    const createdById = lead.createdBy?.id;
+    return createdById === currentUser?.id;
   });
 
   console.log("Debug - My leads:", myLeads);
   
-  // Debug logging for employee filtering
-  // console.log('EmployeeDashboard - Debug filtering:', {
-  //   currentUserId: currentUser?.id,
-  //   totalLeads: leads.length,
-  //   myLeads: myLeads.length,
-  //   pendingLeads: pendingLeads.length,
-  //   activeLeads: activeLeads.length
-  // });
-
   const pendingLeads = myLeads.filter(
-    (lead) => lead.status === "pending" || lead.status === "NEW"
+    (lead) => {
+      const status = lead.status || lead.currentStatus || 'NEW';
+      return status === "pending" || status === "NEW";
+    }
   );
   const activeLeads = myLeads.filter(
-    (lead) =>
-      lead.status !== "pending" &&
-      lead.status !== "lost" &&
-      lead.status !== "NOT_ATTENDED" &&
-      lead.status !== "DO_NOT_PICKUP" &&
-      lead.status !== "CLOSED"
+    (lead) => {
+      const status = lead.status || lead.currentStatus || 'NEW';
+      return status !== "pending" &&
+        status !== "lost" &&
+        status !== "NOT_ATTENDED" &&
+        status !== "DO_NOT_PICKUP" &&
+        status !== "CLOSED";
+    }
   );
+
+  // Debug logging for employee filtering
+  console.log('EmployeeDashboard - Debug filtering:', {
+    currentUserId: currentUser?.id,
+    totalLeads: leads.length,
+    myLeads: myLeads.length,
+    pendingLeads: pendingLeads.length,
+    activeLeads: activeLeads.length
+  });
 
   console.log("Debug - Active leads:", activeLeads);
   console.log("Debug - Pending leads:", pendingLeads);
@@ -150,7 +154,14 @@ const EmployeeDashboard = ({
     total: myLeads.length,
     active: activeLeads.length,
     pending: pendingLeads.length,
-    myLeads: myLeads.length,
+    qualified: myLeads.filter(
+      (l) => {
+        const status = l.status || l.currentStatus || 'NEW';
+        return status === "qualified" ||
+          status === "IN_PIPELINE" ||
+          status === "ATTENDED";
+      }
+    ).length,
     totalValue: myLeads.reduce((sum, lead) => sum + (lead.value || 0), 0),
   };
 
@@ -237,8 +248,8 @@ const EmployeeDashboard = ({
                 <Phone className="h-5 w-5 text-info" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Calls Reviewed</p>
-                <p className="text-2xl font-bold">12</p>
+                <p className="text-sm text-muted-foreground">Active Leads</p>
+                <p className="text-2xl font-bold">{stats.active}</p>
               </div>
             </div>
           </CardContent>
@@ -248,11 +259,11 @@ const EmployeeDashboard = ({
           <CardContent className="p-6">
             <div className="flex items-center space-x-3">
               <div className="p-2 bg-success/10 rounded-lg">
-                <User className="h-5 w-5 text-success" />
+                <CheckCircle className="h-5 w-5 text-success" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">My Leads</p>
-                <p className="text-2xl font-bold">{stats.myLeads}</p>
+                <p className="text-sm text-muted-foreground">Qualified</p>
+                <p className="text-2xl font-bold">{stats.qualified}</p>
               </div>
             </div>
           </CardContent>
