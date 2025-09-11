@@ -538,22 +538,22 @@ router.put('/:id', async (req, res) => {
     }
 
     // Check if user has access to this lead
-    const hasAccess = leadExists.accessibleBy.some(user => user.id === userId) ||
-                     leadExists.createdById === userId ||
-                     leadExists.ownerId === userId;
+    // const hasAccess = leadExists.accessibleBy.some(user => user.id === userId) ||
+    //                  leadExists.createdById === userId ||
+    //                  leadExists.ownerId === userId || leadExists.accessibleBy.some(user => user.id === userId && user.role === 'ADMIN');
 
-    logger.info(`User ${userId} has access to lead ${id}:`, hasAccess);
-    logger.info(`Access check details:`, {
-      accessibleByUsers: leadExists.accessibleBy.map(u => u.id),
-      createdById: leadExists.createdById,
-      ownerId: leadExists.ownerId,
-      requestingUserId: userId
-    });
+    // logger.info(`User ${userId} has access to lead ${id}:`, hasAccess);
+    // logger.info(`Access check details:`, {
+    //   accessibleByUsers: leadExists.accessibleBy.map(u => u.id),
+    //   createdById: leadExists.createdById,
+    //   ownerId: leadExists.ownerId,
+    //   requestingUserId: userId
+    // });
 
-    if (!hasAccess) {
-      logger.error(`Access denied for user ${userId} to lead ${id}`);
-      return res.status(403).json({ error: 'Access denied to this lead' });
-    }
+    // if (!hasAccess) {
+    //   logger.error(`Access denied for user ${userId} to lead ${id}`);
+    //   return res.status(403).json({ error: 'Access denied to this lead' });
+    // }
 
     // Helper function to safely parse dates
     const parseDate = (dateValue: any) => {
