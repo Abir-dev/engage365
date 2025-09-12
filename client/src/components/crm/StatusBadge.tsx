@@ -14,7 +14,8 @@ export type PrismaLeadStatus =
   | 'PROMISED_TO_PAY' 
   | 'CLOSED' 
   | 'NEW'
-  | 'FRESH_LEAD';
+  | 'FRESH_LEAD'
+  | 'NOT_INTERESTED';
 
 interface StatusBadgeProps {
   status: LeadStatus | PrismaLeadStatus;
@@ -120,6 +121,12 @@ const statusConfig = {
     className: 'status-fresh-lead',
     bgColor: 'bg-emerald-100',
     textColor: 'text-emerald-800',
+  },
+  NOT_INTERESTED: {
+    label: 'Not Interested',
+    className: 'status-not-interested',
+    bgColor: 'bg-rose-100',
+    textColor: 'text-rose-800',
   }
 } as const;
 

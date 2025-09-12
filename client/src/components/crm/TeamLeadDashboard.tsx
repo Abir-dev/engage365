@@ -84,10 +84,11 @@ const TeamLeadDashboard = ({
     return ownerId === currentUser.id;
   });
   
-  // My leads are those created by this team lead
+  // My leads are those created by this team lead OR assigned to them
   const myLeads = leads.filter(lead => {
     const createdById = lead.createdBy?.id;
-    return createdById === currentUser?.id;
+    const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
+    return createdById === currentUser?.id || ownerId === currentUser?.id;
   });
 
   const teamStats = {

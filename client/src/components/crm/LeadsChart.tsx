@@ -20,6 +20,7 @@ const STATUS_LABELS: Record<string, string> = {
   DO_NOT_PICKUP: 'Do Not Pickup',
   PROMISED_TO_PAY: 'Promised to Pay',
   CLOSED: 'Closed',
+  NOT_INTERESTED: 'Not Interested',
   // Legacy status mappings for backward compatibility
   not_connected_yet: 'Not Connected Yet',
   dnp: 'Do Not Pickup',
@@ -32,7 +33,7 @@ const STATUS_LABELS: Record<string, string> = {
   closed_not_interested: 'Closed Not Interested',
 };
 
-// Color scheme for different lead statuses (11 distinct colors)
+// Color scheme for different lead statuses (12 distinct colors)
 const STATUS_COLORS: Record<string, string> = {
   FRESH_LEAD: '#3b82f6',      // Blue - Fresh leads
   NEW: '#8b5cf6',             // Purple - New leads
@@ -45,6 +46,7 @@ const STATUS_COLORS: Record<string, string> = {
   DO_NOT_PICKUP: '#ef4444',   // Red - Do not pickup
   PROMISED_TO_PAY: '#10b981', // Emerald - Promised to pay
   CLOSED: '#84cc16',          // Lime - Closed deals
+  NOT_INTERESTED: '#f43f5e',  // Rose - Not interested
 };
 
 const LeadsChart = ({ leads, className }: LeadsChartProps) => {
@@ -60,7 +62,8 @@ const LeadsChart = ({ leads, className }: LeadsChartProps) => {
     'IN_PIPELINE',
     'PROMISED_TO_PAY',
     'CLOSED',
-    'DO_NOT_PICKUP'
+    'DO_NOT_PICKUP',
+    'NOT_INTERESTED'
   ];
 
   // Process leads data to get status counts

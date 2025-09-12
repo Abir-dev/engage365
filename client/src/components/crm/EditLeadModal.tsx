@@ -46,6 +46,7 @@ const reverseStatusMapping: Record<PrismaLeadStatus, LeadStatus> = {
   PROMISED_TO_PAY: "qualified",
   CLOSED: "qualified",
   FRESH_LEAD: "new", // Map FRESH_LEAD to 'new' for backward compatibility
+  NOT_INTERESTED: "lost", // Map NOT_INTERESTED to 'lost' for backward compatibility
 };
 
 interface EditLeadModalProps {
@@ -473,6 +474,7 @@ const EditLeadModal = ({
                       Promised to Pay
                     </SelectItem>
                     <SelectItem value="CLOSED">Closed</SelectItem>
+                    <SelectItem value="NOT_INTERESTED">Not Interested</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

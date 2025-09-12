@@ -220,6 +220,7 @@ const LeadTable = ({
               <SelectItem value="PROMISED_TO_PAY">Promised to Pay</SelectItem>
               <SelectItem value="CLOSED">Closed</SelectItem>
               <SelectItem value="DO_NOT_PICKUP">Do Not Pickup</SelectItem>
+              <SelectItem value="NOT_INTERESTED">Not Interested</SelectItem>
             </SelectContent>
           </Select>
 

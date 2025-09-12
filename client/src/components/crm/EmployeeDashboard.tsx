@@ -74,11 +74,13 @@ const EmployeeDashboard = ({
   console.log("Debug - All leads:", leads);
   console.log("Debug - Current user:", currentUser);
 
-  // Employee can only see leads they created
+  // Employee can see leads they created OR leads assigned to them
   const myLeads = leads.filter((lead) => {
-    // Filter by createdBy to show only leads created by this employee
+    // Filter by createdBy (leads they created) OR owner (leads assigned to them)
     const createdById = lead.createdBy?.id;
-    return createdById === currentUser?.id;
+    const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
+    
+    return createdById === currentUser?.id || ownerId === currentUser?.id;
   });
 
   console.log("Debug - My leads:", myLeads);
@@ -96,7 +98,8 @@ const EmployeeDashboard = ({
         status !== "lost" &&
         status !== "NOT_ATTENDED" &&
         status !== "DO_NOT_PICKUP" &&
-        status !== "CLOSED";
+        status !== "CLOSED" &&
+        status !== "NOT_INTERESTED";
     }
   );
 
@@ -106,7 +109,14 @@ const EmployeeDashboard = ({
     totalLeads: leads.length,
     myLeads: myLeads.length,
     pendingLeads: pendingLeads.length,
-    activeLeads: activeLeads.length
+    activeLeads: activeLeads.length,
+    sampleLeads: myLeads.slice(0, 3).map(lead => ({
+      id: lead.id,
+      name: lead.customerName || lead.name,
+      createdBy: lead.createdBy?.id,
+      owner: typeof lead.owner === 'object' ? lead.owner?.id : lead.owner,
+      status: lead.status || lead.currentStatus
+    }))
   });
 
   console.log("Debug - Active leads:", activeLeads);
