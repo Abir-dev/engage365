@@ -112,6 +112,7 @@ const AppContent = () => {
                 (l) =>
                   l.status === "lost" ||
                   l.status === "NOT_ATTENDED" ||
+                  l.status === "NOT_INTERESTED" ||
                   l.status === "DO_NOT_PICKUP"
               ).length,
               pendingLeads: leadsData.filter(

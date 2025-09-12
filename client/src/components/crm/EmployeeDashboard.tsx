@@ -77,33 +77,29 @@ const EmployeeDashboard = ({
   // Employee can see leads they created OR leads assigned to them
   const myLeads = leads.filter((lead) => {
     // Filter by createdBy (leads they created) OR owner (leads assigned to them)
-    // const createdById = lead.createdBy?.id;
-    // const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
-    
-    // return createdById === currentUser?.id || ownerId === currentUser?.id;
     const createdById = lead.createdBy?.id;
-    return createdById === currentUser?.id;
+    const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
+    
+    return createdById === currentUser?.id || ownerId === currentUser?.id;
   });
 
   console.log("Debug - My leads:", myLeads);
   
   const pendingLeads = myLeads.filter(
-    (lead) => lead.status === "pending" || lead.status === "NEW"
-
-
-
-
-  );
-  const activeLeads = leads.filter(
     (lead) => {
-      // const status = lead.status || lead.currentStatus || 'NEW';
-      // return status !== "pending" &&
-      //   status !== "lost" &&
-      //   status !== "NOT_ATTENDED" &&
-      //   status !== "DO_NOT_PICKUP" &&
-      //   status !== "CLOSED" &&
-      //   status !== "NOT_INTERESTED";
-      return true
+      const status = lead.status || lead.currentStatus || 'NEW';
+      return status === "pending" || status === "NEW";
+    }
+  );
+  const activeLeads = myLeads.filter(
+    (lead) => {
+      const status = lead.status || lead.currentStatus || 'NEW';
+      return status !== "pending" &&
+        status !== "lost" &&
+        status !== "NOT_ATTENDED" &&
+        status !== "DO_NOT_PICKUP" &&
+        status !== "CLOSED" &&
+        status !== "NOT_INTERESTED";
     }
   );
 
@@ -114,13 +110,13 @@ const EmployeeDashboard = ({
     myLeads: myLeads.length,
     pendingLeads: pendingLeads.length,
     activeLeads: activeLeads.length,
-    // sampleLeads: myLeads.slice(0, 3).map(lead => ({
-    //   id: lead.id,
-    //   name: lead.customerName || lead.name,
-    //   createdBy: lead.createdBy?.id,
-    //   owner: typeof lead.owner === 'object' ? lead.owner?.id : lead.owner,
-    //   status: lead.status || lead.currentStatus
-    // }))
+    sampleLeads: myLeads.slice(0, 3).map(lead => ({
+      id: lead.id,
+      name: lead.customerName || lead.name,
+      createdBy: lead.createdBy?.id,
+      owner: typeof lead.owner === 'object' ? lead.owner?.id : lead.owner,
+      status: lead.status || lead.currentStatus
+    }))
   });
 
   console.log("Debug - Active leads:", activeLeads);
@@ -476,7 +472,7 @@ const EmployeeDashboard = ({
               Email Library
             </DialogTitle>
             <DialogDescription>
-              Send emails to your leads with email addresses
+              Send emails to your leads with email addresses. Only leads with valid email addresses are shown.
             </DialogDescription>
           </DialogHeader>
           <div className="overflow-auto px-1 max-h-[calc(95vh-120px)]">
@@ -497,7 +493,7 @@ const EmployeeDashboard = ({
               Images & Documents
             </DialogTitle>
             <DialogDescription>
-              Manage company assets and documents for email attachments
+              Manage company assets and documents for email attachments. Upload and organize files for use across all dashboards.
             </DialogDescription>
           </DialogHeader>
           <div className="overflow-auto px-1 max-h-[calc(95vh-120px)]">

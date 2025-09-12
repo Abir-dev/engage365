@@ -193,7 +193,11 @@ router.get('/analytics', async (req, res) => {
     const newLeads = leads.filter(lead => lead.status === 'NEW').length;
     const qualifiedLeads = leads.filter(lead => lead.status === 'IN_PIPELINE').length;
     const contactedLeads = leads.filter(lead => lead.status === 'ATTENDED').length;
-    const lostLeads = leads.filter(lead => lead.status === 'NOT_ATTENDED').length;
+    const lostLeads = leads.filter(lead => 
+      lead.status === 'NOT_ATTENDED' || 
+      lead.status === 'NOT_INTERESTED' || 
+      lead.status === 'DO_NOT_PICKUP'
+    ).length;
     const pendingLeads = leads.filter(lead => lead.status === 'CALL_AGAIN').length;
     
     const totalValue = 0;
@@ -340,7 +344,7 @@ router.post('/', async (req, res) => {
       if (!status) return null;
       
       const validStatuses = [
-        'CALL_AGAIN', 'LATER', 'NOT_ATTENDED', 'ALREADY_CONTACTED',
+        'CALL_AGAIN', 'LATER', 'NOT_ATTENDED', 'NOT_INTERESTED', 'ALREADY_CONTACTED',
         'ATTENDED', 'IN_PIPELINE', 'DO_NOT_PICKUP', 'PROMISED_TO_PAY',
         'CLOSED', 'NEW', 'FRESH_LEAD'
       ];
@@ -353,6 +357,7 @@ router.post('/', async (req, res) => {
         "CALL_AGAIN": "CALL_AGAIN",
         "LATER": "LATER",
         "NOT_ATTENDED": "NOT_ATTENDED",
+        "NOT_INTERESTED": "NOT_INTERESTED",
         "ALREADY_CONTACTED": "ALREADY_CONTACTED",
         "ATTENDED": "ATTENDED",
         "IN_PIPELINE": "IN_PIPELINE",

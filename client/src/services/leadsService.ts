@@ -285,6 +285,8 @@ export const updateLead = async (leadId: string, updatedData: Partial<Lead>, use
     }
     
     // Include the current user's ID in the leadModifiedBy field
+    console.log('Debug - Data being sent to backend:', JSON.stringify(updatedData, null, 2));
+    
     const dataToSend = {
       ...updatedData,
       leadModifiedBy: userId
@@ -292,6 +294,15 @@ export const updateLead = async (leadId: string, updatedData: Partial<Lead>, use
     
     // Get token from sessionStorage (primary) or localStorage (fallback)
     const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
+    
+    console.log('Debug - Final payload being sent:', {
+      leadId: leadId,
+      userId: userId,
+      url: url,
+      status: dataToSend.status,
+      token: token ? 'Present' : 'Missing',
+      payload: JSON.stringify(dataToSend, null, 2)
+    });
     
     const response = await fetch(url, {
       method: 'PUT',
@@ -303,7 +314,31 @@ export const updateLead = async (leadId: string, updatedData: Partial<Lead>, use
     });
 
     if (!response.ok) {
-      throw new Error(`Failed to update lead: ${response.statusText}`);
+      // Try to get the error message from the response
+      let errorMessage = response.statusText;
+      try {
+        const errorData = await response.json();
+        console.log('Debug - Backend error response:', JSON.stringify(errorData, null, 2));
+        errorMessage = errorData.message || errorData.error || response.statusText;
+      } catch (e) {
+        console.log('Debug - Could not parse error response as JSON, trying to get text');
+        try {
+          const errorText = await response.text();
+          console.log('Debug - Backend error text:', errorText);
+          errorMessage = errorText || response.statusText;
+        } catch (textError) {
+          console.log('Debug - Could not get error text either');
+        }
+      }
+      
+      console.log('Debug - Full error details:', {
+        status: response.status,
+        statusText: response.statusText,
+        url: response.url,
+        errorMessage
+      });
+      
+      throw new Error(`Failed to update lead: ${errorMessage}`);
     }
 
     const data = await response.json();
