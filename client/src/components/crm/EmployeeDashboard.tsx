@@ -77,29 +77,33 @@ const EmployeeDashboard = ({
   // Employee can see leads they created OR leads assigned to them
   const myLeads = leads.filter((lead) => {
     // Filter by createdBy (leads they created) OR owner (leads assigned to them)
-    const createdById = lead.createdBy?.id;
-    const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
+    // const createdById = lead.createdBy?.id;
+    // const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
     
-    return createdById === currentUser?.id || ownerId === currentUser?.id;
+    // return createdById === currentUser?.id || ownerId === currentUser?.id;
+    const createdById = lead.createdBy?.id;
+    return createdById === currentUser?.id;
   });
 
   console.log("Debug - My leads:", myLeads);
   
   const pendingLeads = myLeads.filter(
-    (lead) => {
-      const status = lead.status || lead.currentStatus || 'NEW';
-      return status === "pending" || status === "NEW";
-    }
+    (lead) => lead.status === "pending" || lead.status === "NEW"
+
+
+
+
   );
-  const activeLeads = myLeads.filter(
+  const activeLeads = leads.filter(
     (lead) => {
-      const status = lead.status || lead.currentStatus || 'NEW';
-      return status !== "pending" &&
-        status !== "lost" &&
-        status !== "NOT_ATTENDED" &&
-        status !== "DO_NOT_PICKUP" &&
-        status !== "CLOSED" &&
-        status !== "NOT_INTERESTED";
+      // const status = lead.status || lead.currentStatus || 'NEW';
+      // return status !== "pending" &&
+      //   status !== "lost" &&
+      //   status !== "NOT_ATTENDED" &&
+      //   status !== "DO_NOT_PICKUP" &&
+      //   status !== "CLOSED" &&
+      //   status !== "NOT_INTERESTED";
+      return true
     }
   );
 
@@ -110,13 +114,13 @@ const EmployeeDashboard = ({
     myLeads: myLeads.length,
     pendingLeads: pendingLeads.length,
     activeLeads: activeLeads.length,
-    sampleLeads: myLeads.slice(0, 3).map(lead => ({
-      id: lead.id,
-      name: lead.customerName || lead.name,
-      createdBy: lead.createdBy?.id,
-      owner: typeof lead.owner === 'object' ? lead.owner?.id : lead.owner,
-      status: lead.status || lead.currentStatus
-    }))
+    // sampleLeads: myLeads.slice(0, 3).map(lead => ({
+    //   id: lead.id,
+    //   name: lead.customerName || lead.name,
+    //   createdBy: lead.createdBy?.id,
+    //   owner: typeof lead.owner === 'object' ? lead.owner?.id : lead.owner,
+    //   status: lead.status || lead.currentStatus
+    // }))
   });
 
   console.log("Debug - Active leads:", activeLeads);
