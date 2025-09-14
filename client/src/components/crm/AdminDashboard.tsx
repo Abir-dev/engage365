@@ -43,7 +43,8 @@ import LeadDetailsModal from "./LeadDetailsModal";
 import EditLeadModal from "./EditLeadModal";
 import AssignLeadModal, { TeamMember } from "./AssignLeadModal";
 import UnassignLeadModal from "./UnassignLeadModal";
-import StatusBadge, { LeadStatus } from "./StatusBadge";
+import BulkStatusEditModal from "./BulkStatusEditModal";
+import StatusBadge, { LeadStatus, PrismaLeadStatus } from "./StatusBadge";
 import LeadTimeline from "./LeadTimeline";
 import { deleteLead, Lead } from "@/services/leadsService";
 import {
@@ -133,6 +134,7 @@ const AdminDashboard = ({
   );
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [showUnassignModal, setShowUnassignModal] = useState(false);
+  const [showBulkStatusEditModal, setShowBulkStatusEditModal] = useState(false);
   const [showCreateLeadModal, setShowCreateLeadModal] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [leadToDelete, setLeadToDelete] = useState<Lead | null>(null);
@@ -203,6 +205,12 @@ const AdminDashboard = ({
     }
   };
 
+  const handleBulkStatusEdit = () => {
+    if (selectedLeads.length > 0) {
+      setShowBulkStatusEditModal(true);
+    }
+  };
+
   const handleUnassignLeads = async (
     leadIds: string[],
     unassigneeId: string,
@@ -215,6 +223,28 @@ const AdminDashboard = ({
       setShowUnassignModal(false);
     } catch (error) {
       console.error("Error unassigning leads:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleBulkStatusUpdate = async (
+    leadIds: string[],
+    newStatus: PrismaLeadStatus
+  ) => {
+    setIsSubmitting(true);
+    try {
+      // Update each lead's status
+      const updatePromises = leadIds.map(leadId => 
+        onUpdateLead?.(leadId, { currentStatus: newStatus })
+      );
+      
+      await Promise.all(updatePromises);
+      setSelectedLeads([]);
+      setShowBulkStatusEditModal(false);
+    } catch (error) {
+      console.error("Error updating lead statuses:", error);
+      throw error;
     } finally {
       setIsSubmitting(false);
     }
@@ -632,6 +662,10 @@ const AdminDashboard = ({
                       <UserX className="h-4 w-4 mr-2" />
                       Unassign ({selectedLeads.length})
                     </Button>
+                    <Button size="sm" variant="outline" onClick={handleBulkStatusEdit} disabled={isSubmitting}>
+                      <Edit className="h-4 w-4 mr-2" />
+                      Edit Status ({selectedLeads.length})
+                    </Button>
                     <Button 
                       size="sm" 
                       variant="destructive"
@@ -714,6 +748,10 @@ const AdminDashboard = ({
                       <UserX className="h-4 w-4 mr-2" />
                       Unassign ({selectedLeads.length})
                     </Button>
+                    <Button size="sm" variant="outline" onClick={handleBulkStatusEdit} disabled={isSubmitting}>
+                      <Edit className="h-4 w-4 mr-2" />
+                      Edit Status ({selectedLeads.length})
+                    </Button>
                     <Button 
                       size="sm" 
                       variant="destructive"
@@ -790,6 +828,17 @@ const AdminDashboard = ({
         isOpen={showUnassignModal}
         onClose={() => setShowUnassignModal(false)}
         onUnassignLeads={handleUnassignLeads}
+        userRole="admin"
+        isSubmitting={isSubmitting}
+      />
+
+      <BulkStatusEditModal
+        leads={selectedLeads
+          .map((id) => leads.find((lead) => lead.id === id))
+          .filter((lead): lead is Lead => Boolean(lead))}
+        isOpen={showBulkStatusEditModal}
+        onClose={() => setShowBulkStatusEditModal(false)}
+        onUpdateStatus={handleBulkStatusUpdate}
         userRole="admin"
         isSubmitting={isSubmitting}
       />

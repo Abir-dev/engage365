@@ -369,24 +369,33 @@ const AppContent = () => {
     leadId: string,
     updatedData: Partial<Lead>
   ) => {
-    console.log('App - Updating lead in state:', { leadId, updatedData });
+    console.log('App - Updating lead:', { leadId, updatedData });
     
-    // Update the local state to reflect the changes
-    setLeads((prev) =>
-      prev.map((lead) =>
-        lead.id === leadId
-          ? { 
-              ...lead, 
-              ...updatedData, 
-              updatedAt: new Date().toISOString(),
-              // Ensure modifiedUser is set if not already present
-              modifiedUser: updatedData.modifiedUser || lead.modifiedUser
-            }
-          : lead
-      )
-    );
-    
-    console.log('App - Lead state updated successfully');
+    try {
+      // Call the service function to update the lead on the server
+      const updatedLead = await updateLead(leadId, updatedData, user?.id);
+      console.log('App - Lead updated on server:', updatedLead);
+      
+      // Update the local state to reflect the changes
+      setLeads((prev) =>
+        prev.map((lead) =>
+          lead.id === leadId
+            ? { 
+                ...lead, 
+                ...updatedLead, 
+                updatedAt: new Date().toISOString(),
+                // Ensure modifiedUser is set if not already present
+                modifiedUser: updatedLead.modifiedUser || lead.modifiedUser
+              }
+            : lead
+        )
+      );
+      
+      console.log('App - Lead state updated successfully');
+    } catch (error) {
+      console.error('App - Error updating lead:', error);
+      throw error; // Re-throw to let the calling component handle the error
+    }
   };
 
   const handleDeleteLead = async (leadId: string) => {
