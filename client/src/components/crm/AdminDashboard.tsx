@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -143,6 +145,9 @@ const AdminDashboard = ({
   const [showExtractModal, setShowExtractModal] = useState(false);
   const [showEmailLibrary, setShowEmailLibrary] = useState(false);
   const [showImagesDocuments, setShowImagesDocuments] = useState(false);
+  const [showSelectMultipleModal, setShowSelectMultipleModal] = useState(false);
+  const [selectMultipleCount, setSelectMultipleCount] = useState<number>(100);
+  const [selectSource, setSelectSource] = useState<"unassigned" | "all">("all");
 
   // Admin can see all leads - no additional filtering needed
   const pendingLeads = leads.filter((lead) => lead.isApproved === false);
@@ -376,6 +381,20 @@ const AdminDashboard = ({
       hour: "2-digit",
       minute: "2-digit",
     });
+  };
+
+  const openSelectMultiple = (source: "unassigned" | "all") => {
+    setSelectSource(source);
+    setSelectMultipleCount(100);
+    setShowSelectMultipleModal(true);
+  };
+
+  const confirmSelectMultiple = () => {
+    const pool = selectSource === "unassigned" ? unassignedLeads : leads;
+    const count = Math.max(1, Math.floor(selectMultipleCount || 0));
+    const ids = pool.slice(0, count).map((l) => l.id);
+    setSelectedLeads(ids);
+    setShowSelectMultipleModal(false);
   };
 
   return (
@@ -623,6 +642,9 @@ const AdminDashboard = ({
                   </p>
                 </div>
                 {!selectedLeads.length && (
+                  <div className="flex items-center space-x-4">
+
+                  
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
@@ -651,6 +673,14 @@ const AdminDashboard = ({
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
+                  <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => openSelectMultiple("unassigned")}
+                >
+                  Select Multiple
+                </Button>
+                </div>
                 )}
                 {selectedLeads.length > 0 && (
                   <div className="flex items-center space-x-2">
@@ -709,6 +739,9 @@ const AdminDashboard = ({
                   </p>
                 </div>
                 {!selectedLeads.length && (
+                  <div className="flex items-center space-x-4">
+
+                  
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
@@ -737,6 +770,14 @@ const AdminDashboard = ({
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
+                  <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => openSelectMultiple("unassigned")}
+                >
+                  Select Multiple
+                </Button>
+                </div>
                 )}
                 {selectedLeads.length > 0 && (
                   <div className="flex items-center space-x-2">
@@ -859,6 +900,36 @@ const AdminDashboard = ({
           }
         }}
       />
+
+      {/* Select Multiple Modal */}
+      <Dialog open={showSelectMultipleModal} onOpenChange={setShowSelectMultipleModal}>
+        <DialogContent className="sm:max-w-md bg-card">
+          <DialogHeader>
+            <DialogTitle>Select Multiple Leads</DialogTitle>
+            <DialogDescription>
+              Choose how many leads to select from {selectSource === "unassigned" ? "Unassigned" : "All Leads"}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="select-multiple-count">Number of leads</Label>
+              <Input
+                id="select-multiple-count"
+                type="number"
+                min={1}
+                value={selectMultipleCount}
+                onChange={(e) => setSelectMultipleCount(parseInt(e.target.value || "0", 10))}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setShowSelectMultipleModal(false)} disabled={isSubmitting}>Cancel</Button>
+            <Button onClick={confirmSelectMultiple} disabled={(selectSource === "unassigned" ? unassignedLeads.length : leads.length) === 0 || isSubmitting}>
+              Select
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Content Modals */}
       <Dialog open={showEmailLibrary} onOpenChange={setShowEmailLibrary}>

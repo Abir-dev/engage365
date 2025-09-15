@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -68,6 +70,9 @@ const TeamLeadDashboard = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showEmailLibrary, setShowEmailLibrary] = useState(false);
   const [showImagesDocuments, setShowImagesDocuments] = useState(false);
+  const [showSelectMultipleModal, setShowSelectMultipleModal] = useState(false);
+  const [selectMultipleCount, setSelectMultipleCount] = useState<number>(100);
+  const [selectSource, setSelectSource] = useState<"unassigned" | "team">("team");
 
   // Debug: Log all leads received
   console.log('TeamLeadDashboard - All leads received:', leads);
@@ -182,6 +187,20 @@ const TeamLeadDashboard = ({
   const recentActivity = teamLeads
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
     .slice(0, 5);
+
+  const openSelectMultiple = (source: "unassigned" | "team") => {
+    setSelectSource(source);
+    setSelectMultipleCount(100);
+    setShowSelectMultipleModal(true);
+  };
+
+  const confirmSelectMultiple = () => {
+    const pool = selectSource === "unassigned" ? unassignedLeads : teamLeads;
+    const count = Math.max(1, Math.floor(selectMultipleCount || 0));
+    const ids = pool.slice(0, count).map((l) => l.id);
+    setSelectedLeads(ids);
+    setShowSelectMultipleModal(false);
+  };
 
   return (
     <div className="space-y-6">
@@ -346,6 +365,11 @@ const TeamLeadDashboard = ({
                     </Button>
                   </div>
                 )}
+                {!selectedLeads.length && (
+                  <Button size="sm" variant="outline" onClick={() => openSelectMultiple("team")}>
+                    Select Multiple
+                  </Button>
+                )}
               </div>
             </CardHeader>
             <CardContent>
@@ -387,6 +411,11 @@ const TeamLeadDashboard = ({
                     </Button>
                   </div>
                 )}
+                {!selectedLeads.length && unassignedLeads.length > 0 && (
+                  <Button size="sm" variant="outline" onClick={() => openSelectMultiple("unassigned")}>
+                    Select Multiple
+                  </Button>
+                )}
               </div>
             </CardHeader>
             <CardContent>
@@ -426,6 +455,11 @@ const TeamLeadDashboard = ({
                       Unassign ({selectedLeads.length})
                     </Button>
                   </div>
+                )}
+                {!selectedLeads.length && (
+                  <Button size="sm" variant="outline" onClick={() => openSelectMultiple("team")}>
+                    Select Multiple
+                  </Button>
                 )}
               </div>
             </CardHeader>
@@ -564,6 +598,36 @@ const TeamLeadDashboard = ({
               userRole="team_lead" 
               currentUser={{ id: currentUser.id, name: currentUser.username, email: currentUser.email }}
             />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Select Multiple Modal */}
+      <Dialog open={showSelectMultipleModal} onOpenChange={setShowSelectMultipleModal}>
+        <DialogContent className="sm:max-w-md bg-card">
+          <DialogHeader>
+            <DialogTitle>Select Multiple Leads</DialogTitle>
+            <DialogDescription>
+              Choose how many leads to select from {selectSource === "unassigned" ? "Unassigned" : "Team"}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="tl-select-multiple-count">Number of leads</Label>
+              <Input
+                id="tl-select-multiple-count"
+                type="number"
+                min={1}
+                value={selectMultipleCount}
+                onChange={(e) => setSelectMultipleCount(parseInt(e.target.value || "0", 10))}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setShowSelectMultipleModal(false)} disabled={isSubmitting}>Cancel</Button>
+            <Button onClick={confirmSelectMultiple} disabled={(selectSource === "unassigned" ? unassignedLeads.length : teamLeads.length) === 0 || isSubmitting}>
+              Select
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
