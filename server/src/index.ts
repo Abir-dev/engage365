@@ -10,7 +10,7 @@ const port = process.env.PORT || 5000;
 
 // Middleware
 app.use(cors({
-  origin: process.env.CORS_ORIGIN,
+  origin: process.env.CORS_ORIGIN || /localhost:\\d+/,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE','PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization'],
@@ -40,6 +40,9 @@ import leadsRoutes from '../src/routes/leads';
 import usersRoutes from '../src/routes/users';
 import notesRoutes from '../src/routes/notes';
 import callReviewsRoutes from '../src/routes/callReview';
+import chatRoutes from '../src/routes/chat';
+import searchRoutes from '../src/routes/search';
+import navigateRoutes from '../src/routes/navigate';
 
 // use routes here: 
 app.use('/api/auth', authRoutes);
@@ -47,6 +50,9 @@ app.use('/api/leads', leadsRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/notes', notesRoutes);
 app.use('/api/call-reviews', callReviewsRoutes);
+app.use('/api/chat', chatRoutes);
+app.use('/api/search', searchRoutes);
+app.use('/api/navigate', navigateRoutes);
 
 // Basic health check route
 app.get('/health', (req, res) => {

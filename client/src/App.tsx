@@ -11,6 +11,8 @@ import CreateLeadModal from "@/components/crm/CreateLeadModal";
 import { Lead } from "@/components/crm/LeadCard";
 import { mockLeads, mockUsers, mockAnalytics } from "@/data/mockData";
 import { UserProvider, useUser } from "./contexts/UserContext";
+import { ChatWidget } from "./components/chatbot";
+import { useNavigate } from "react-router-dom";
 import {
   fetchAllLeads,
   fetchLeads,
@@ -38,12 +40,29 @@ interface User {
 
 const AppContent = () => {
   const { user, isAuthenticated, isLoading, logout } = useUser();
+  const navigate = useNavigate();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [hasShownLoginSuccess, setHasShownLoginSuccess] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(false);
+  
+  // Listen to chatbot action events
+  useEffect(() => {
+    function onChatAction(e: Event) {
+      const detail = (e as CustomEvent).detail as { type: string } | undefined;
+      if (!detail) return;
+      if (detail.type === "open-create-lead-modal") {
+        // For admin and non-admin, we use the same modal; internal UI adapts by role
+        setShowCreateModal(true);
+      }
+    }
+    window.addEventListener("chatbot-action", onChatAction as any);
+    return () => {
+      window.removeEventListener("chatbot-action", onChatAction as any);
+    };
+  }, []);
 
   // Show login success message when user first logs in
   useEffect(() => {
@@ -172,6 +191,18 @@ const AppContent = () => {
 
     fetchData();
   }, [isAuthenticated, user]);
+
+  // Respond to chatbot navigation events
+  useEffect(() => {
+    function onChatNavigate(e: Event) {
+      const detail = (e as CustomEvent).detail as { route: string; label?: string } | undefined;
+      if (!detail?.route) return;
+      navigate(detail.route);
+      toast({ title: "Navigation", description: `Opening my ${detail.label || detail.route.replace('/', '')}` });
+    }
+    window.addEventListener("chatbot-navigate", onChatNavigate as any);
+    return () => window.removeEventListener("chatbot-navigate", onChatNavigate as any);
+  }, [navigate]);
 
   const handleLogout = () => {
     logout();
@@ -631,6 +662,7 @@ const AppContent = () => {
 
         <Toaster />
         <Sonner />
+        <ChatWidget />
       </div>
     </TooltipProvider>
   );
