@@ -725,7 +725,7 @@ router.put('/:id', async (req, res) => {
     res.json({ lead: updatedLead });
   } catch (error) {
     logger.error("Error in updateLead controller:", error);
-    res.status(500).json({ error: "Failed to update lead" });
+    res.status(500).json({ error: error instanceof Error ? error.message : "Unknown error" });
   }
 });
 
