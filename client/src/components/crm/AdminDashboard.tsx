@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/hooks/use-toast";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -87,6 +88,7 @@ interface AdminDashboardProps {
   analytics: AnalyticsData;
   teamMembers: TeamMember[];
   currentUserId?: string;
+  focusSection?: string;
   onApproveLead?: (leadId: string) => void;
   onRejectLead?: (leadId: string) => void;
   onViewLead?: (lead: Lead) => void;
@@ -124,6 +126,7 @@ const AdminDashboard = ({
   onUnassignLeads,
   onDeleteLead,
   onRefreshLeads,
+  focusSection,
 }: AdminDashboardProps) => {
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
   const [assigneeId, setAssigneeId] = useState<string>("");
@@ -148,6 +151,8 @@ const AdminDashboard = ({
   const [showSelectMultipleModal, setShowSelectMultipleModal] = useState(false);
   const [selectMultipleCount, setSelectMultipleCount] = useState<number>(100);
   const [selectSource, setSelectSource] = useState<"unassigned" | "all">("all");
+  const [openEmployeeModal, setOpenEmployeeModal] = useState(false);
+  const [tabValue, setTabValue] = useState("overview");
 
   // Admin can see all leads - no additional filtering needed
   const pendingLeads = leads.filter((lead) => lead.isApproved === false);
@@ -397,6 +402,71 @@ const AdminDashboard = ({
     setShowSelectMultipleModal(false);
   };
 
+  // Listen to global open-create-employee event
+  useEffect(() => {
+    function onOpenEmployee() {
+      setOpenEmployeeModal(true);
+    }
+    window.addEventListener("open-create-employee", onOpenEmployee);
+    return () => window.removeEventListener("open-create-employee", onOpenEmployee);
+  }, []);
+
+  // Listen to chatbot lead actions
+  useEffect(() => {
+    function onLeadAction(e: Event) {
+      const detail = (e as CustomEvent).detail as { type: string; query?: string } | undefined;
+      if (!detail?.query) return;
+      
+      // Extract lead name/identifier from query
+      const query = detail.query.toLowerCase();
+      const leadName = query.replace(/^(open lead details of|view lead details of|show lead details of|edit lead|modify lead|update lead)\s*/i, "").trim();
+      
+      // Find matching lead
+      const matchingLead = leads.find(lead => 
+        lead.customerName?.toLowerCase().includes(leadName) || 
+        lead.name?.toLowerCase().includes(leadName) ||
+        lead.emailId?.toLowerCase().includes(leadName)
+      );
+      
+      if (matchingLead) {
+        console.log("Found matching lead:", matchingLead);
+        if (detail.type === "view_lead") {
+          console.log("Setting selectedLeadForDetails:", matchingLead);
+          setSelectedLeadForDetails(matchingLead);
+          toast({
+            title: "Lead Found",
+            description: `Opening details for ${matchingLead.customerName || matchingLead.name}`,
+          });
+        } else if (detail.type === "edit_lead") {
+          console.log("Setting selectedLeadForEdit:", matchingLead);
+          setSelectedLeadForEdit(matchingLead);
+          toast({
+            title: "Lead Found",
+            description: `Opening edit form for ${matchingLead.customerName || matchingLead.name}`,
+          });
+        }
+      } else {
+        toast({
+          title: "Lead Not Found",
+          description: `Could not find a lead matching "${leadName}". Please check the name and try again.`,
+          variant: "destructive",
+        });
+      }
+    }
+    window.addEventListener("chatbot-lead-action", onLeadAction as any);
+    return () => window.removeEventListener("chatbot-lead-action", onLeadAction as any);
+  }, [leads]);
+
+  // Respond to focusSection to switch tabs within dashboard
+  useEffect(() => {
+    if (!focusSection) return;
+    const lower = focusSection.toLowerCase();
+    if (lower.includes("lead")) setTabValue("all-leads");
+    else if (lower.includes("pending")) setTabValue("pending");
+    else if (lower.includes("unassigned")) setTabValue("unassigned");
+    else setTabValue("overview");
+  }, [focusSection]);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -470,7 +540,12 @@ const AdminDashboard = ({
             </DropdownMenuContent>
           </DropdownMenu>
           
-          <CreateEmployeeModal onCreateEmployee={onCreateEmployee} />
+          <CreateEmployeeModal onCreateEmployee={onCreateEmployee} trigger={
+            <Button className="gradient-primary text-white">
+              <UserPlus className="h-4 w-4 mr-2" />
+              Create Employee
+            </Button>
+          } />
         </div>
       </div>
 
@@ -491,7 +566,7 @@ const AdminDashboard = ({
       />
 
       {/* Main Content Tabs */}
-      <Tabs defaultValue="overview" className="space-y-6">
+      <Tabs value={tabValue} onValueChange={setTabValue} className="space-y-6">
         <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="pending" className="relative">

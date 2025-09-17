@@ -1,51 +1,128 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { useChat } from "../../hooks/useChat";
 import { MessageList } from "./MessageList";
 import { MessageInput } from "./MessageInput";
-import { History } from "lucide-react";
-import { useState } from "react";
+import { SmartSuggestions } from "./SmartSuggestions";
+import { ChatSettings } from "./ChatSettings";
+import { History, Settings, Zap, Brain, Sparkles, Mic, MicOff } from "lucide-react";
+import { Button } from "../ui/button";
+import { Badge } from "../ui/badge";
 
 interface Props {
 	onClose?: () => void;
 }
 
 export function ChatWindow({ onClose }: Props) {
-	const { activeTab, setActiveTab } = useChat((s) => ({ activeTab: s.activeTab, setActiveTab: s.setActiveTab }));
+	const { activeTab, setActiveTab, sendMessage, currentSection } = useChat((s) => ({ 
+		activeTab: s.activeTab, 
+		setActiveTab: s.setActiveTab,
+		sendMessage: s.sendMessage,
+		currentSection: s.currentSection
+	}));
 	const [showHistory, setShowHistory] = useState(false);
+	const [showSettings, setShowSettings] = useState(false);
+	const [isVoiceEnabled, setIsVoiceEnabled] = useState(false);
 
 	return (
-		<div className="rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(8,112,184,0.2)] bg-white border border-slate-200">
-			<div className="flex items-center justify-between px-4 py-3 bg-slate-50 border-b">
-				<div className="font-semibold text-slate-700">
-					<span className="text-blue-800">Engage</span>365 Assistant
+		<div className="rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(8,112,184,0.2)] bg-gradient-to-br from-white to-slate-50 border border-slate-200 backdrop-blur-sm">
+			{/* Enhanced Header */}
+			<div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-blue-50 to-purple-50 border-b border-slate-200">
+				<div className="flex items-center space-x-2">
+					<div className="flex items-center space-x-2">
+						<div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
+							<Brain size={16} className="text-white" />
+						</div>
+						<div>
+							<div className="font-semibold text-slate-800 flex items-center space-x-1">
+								<span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">Engage</span>
+								<span className="text-slate-700">365</span>
+								<Badge variant="secondary" className="ml-2 text-xs">
+									<Sparkles size={10} className="mr-1" />
+									AI
+								</Badge>
+							</div>
+							<div className="text-xs text-slate-500">Intelligent Assistant</div>
+						</div>
+					</div>
 				</div>
-				{onClose && (
-					<button className="text-slate-500 hover:text-slate-700" onClick={onClose} aria-label="Close">
-						✕
-					</button>
-				)}
+				<div className="flex items-center space-x-2">
+					<Button
+						variant="ghost"
+						size="sm"
+						onClick={() => setIsVoiceEnabled(!isVoiceEnabled)}
+						className="h-8 w-8 p-0"
+					>
+						{isVoiceEnabled ? <Mic size={16} className="text-green-600" /> : <MicOff size={16} />}
+					</Button>
+					<Button
+						variant="ghost"
+						size="sm"
+						onClick={() => setShowSettings(!showSettings)}
+						className="h-8 w-8 p-0"
+					>
+						<Settings size={16} />
+					</Button>
+					{onClose && (
+						<Button
+							variant="ghost"
+							size="sm"
+							onClick={onClose}
+							className="h-8 w-8 p-0 text-slate-500 hover:text-slate-700"
+							aria-label="Close"
+						>
+							✕
+						</Button>
+					)}
+				</div>
 			</div>
 			<div className="w-full h-[520px] flex flex-col">
 				<Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="flex-1 flex flex-col">
-					<TabsList className="grid grid-cols-3 bg-slate-100">
-						<TabsTrigger value="project">Project Assistant</TabsTrigger>
-						<TabsTrigger value="general">General Assistant</TabsTrigger>
-						<button className="text-xs text-slate-600 hover:text-slate-800 px-2" onClick={() => setShowHistory((v) => !v)}>
-							<span className="inline-flex items-center gap-1"><History size={14} /> History</span>
-						</button>
+					<TabsList className="grid grid-cols-3 bg-gradient-to-r from-slate-100 to-slate-200 p-1 rounded-lg">
+						<TabsTrigger value="project" className="flex items-center space-x-1">
+							<Zap size={14} />
+							<span>Project</span>
+						</TabsTrigger>
+						<TabsTrigger value="general" className="flex items-center space-x-1">
+							<Brain size={14} />
+							<span>General</span>
+						</TabsTrigger>
+						<Button
+							variant="ghost"
+							size="sm"
+							className="text-xs text-slate-600 hover:text-slate-800 px-2 h-8"
+							onClick={() => setShowHistory((v) => !v)}
+						>
+							<History size={14} className="mr-1" />
+							History
+						</Button>
 					</TabsList>
 					<TabsContent value="project" className="flex-1 flex flex-col">
+						<SmartSuggestions 
+							activeTab="project"
+							currentSection={currentSection}
+							userRole="admin" // TODO: Get from context
+							onSuggestionClick={sendMessage}
+						/>
 						<MessageList tab="project" />
 						<MessageInput tab="project" />
 					</TabsContent>
 					<TabsContent value="general" className="flex-1 flex flex-col">
+						<SmartSuggestions 
+							activeTab="general"
+							currentSection={currentSection}
+							userRole="admin" // TODO: Get from context
+							onSuggestionClick={sendMessage}
+						/>
 						<MessageList tab="general" />
 						<MessageInput tab="general" />
 					</TabsContent>
 				</Tabs>
 				{showHistory && <ChatHistory />}
 			</div>
+			
+			{/* Settings Panel */}
+			<ChatSettings isOpen={showSettings} onClose={() => setShowSettings(false)} />
 		</div>
 	);
 }

@@ -69,6 +69,14 @@ export type IntentType =
 	| "search"
 	| "content_generation"
 	| "utility"
+	| "view_lead"
+	| "edit_lead"
+	| "bulk_update"
+	| "bulk_delete"
+	| "bulk_assign"
+	| "analytics"
+	| "advanced_lead_search"
+	| "complex_task"
 	| "unknown";
 
 export interface Intent {

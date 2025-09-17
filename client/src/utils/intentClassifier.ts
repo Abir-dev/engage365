@@ -54,6 +54,14 @@ export function classifyIntent(input: string): Intent {
 		return { type: "utility" } satisfies Intent;
 	}
 
+	// Lead-specific actions
+	if (text.includes("open lead details") || text.includes("view lead details") || text.includes("show lead details")) {
+		return { type: "view_lead" } satisfies Intent;
+	}
+	if (text.includes("edit lead") || text.includes("modify lead") || text.includes("update lead")) {
+		return { type: "edit_lead" } satisfies Intent;
+	}
+
 	// Knowledge base default for project tab-like questions
 	const kbSignals = ["how do i", "how to", "where do i", "help", "troubleshoot"];
 	if (kbSignals.some((s) => text.includes(s))) {

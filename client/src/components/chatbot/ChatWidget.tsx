@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { MessageCircle, X } from "lucide-react";
+import { MessageCircle, X, Sparkles, Zap, Brain } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChatWindow } from "./ChatWindow";
 import { useChat } from "../../hooks/useChat";
@@ -33,13 +33,41 @@ export function ChatWidget() {
 	return (
 		<>
 			<div className="fixed bottom-4 right-4 z-50">
-				<button
+				<motion.button
 					onClick={() => setOpen((v) => !v)}
-					className="h-12 w-12 rounded-full bg-blue-800 text-white shadow-lg flex items-center justify-center hover:bg-blue-700 transition-colors"
+					className="group relative h-14 w-14 rounded-full bg-gradient-to-br from-blue-600 via-purple-600 to-indigo-700 text-white shadow-2xl flex items-center justify-center hover:from-blue-500 hover:via-purple-500 hover:to-indigo-600 transition-all duration-300 transform hover:scale-110"
 					aria-label={open ? "Close chat" : "Open chat"}
+					whileHover={{ scale: 1.1 }}
+					whileTap={{ scale: 0.95 }}
+					animate={{ 
+						boxShadow: open ? "0 0 0 0 rgba(59, 130, 246, 0.7)" : "0 0 0 0 rgba(59, 130, 246, 0.4)",
+					}}
+					transition={{ 
+						boxShadow: { duration: 2, repeat: Infinity, repeatType: "reverse" }
+					}}
 				>
-					{open ? <X size={22} /> : <MessageCircle size={24} />}
-				</button>
+					{/* Animated background glow */}
+					<div className="absolute inset-0 rounded-full bg-gradient-to-br from-blue-400 to-purple-500 opacity-0 group-hover:opacity-20 transition-opacity duration-300 blur-xl" />
+					
+					{/* Icon with animation */}
+					<motion.div
+						animate={{ rotate: open ? 180 : 0 }}
+						transition={{ duration: 0.3 }}
+					>
+						{open ? <X size={24} /> : <Brain size={24} />}
+					</motion.div>
+					
+					{/* Notification dot */}
+					{!open && (
+						<motion.div
+							className="absolute -top-1 -right-1 h-4 w-4 bg-red-500 rounded-full flex items-center justify-center"
+							animate={{ scale: [1, 1.2, 1] }}
+							transition={{ duration: 2, repeat: Infinity }}
+						>
+							<Sparkles size={8} className="text-white" />
+						</motion.div>
+					)}
+				</motion.button>
 			</div>
 
 			<AnimatePresence>

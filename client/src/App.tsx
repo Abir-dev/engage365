@@ -51,18 +51,31 @@ const AppContent = () => {
   // Listen to chatbot action events
   useEffect(() => {
     function onChatAction(e: Event) {
-      const detail = (e as CustomEvent).detail as { type: string } | undefined;
+      const detail = (e as CustomEvent).detail as { type: string; query?: string } | undefined;
       if (!detail) return;
       if (detail.type === "open-create-lead-modal") {
         // For admin and non-admin, we use the same modal; internal UI adapts by role
         setShowCreateModal(true);
+      } else if (detail.type === "open-create-employee-modal") {
+        // Only admins should see the create employee modal UI; for others, open request flow via create lead
+        if (user?.role === "ADMIN") {
+          // Emit a DOM event that AdminDashboard listens for to open CreateEmployeeModal
+          window.dispatchEvent(new CustomEvent("open-create-employee"));
+        } else {
+          setShowCreateModal(true);
+        }
+      } else if (detail.type === "view_lead" || detail.type === "edit_lead") {
+        // Emit lead action event for dashboards to handle
+        window.dispatchEvent(new CustomEvent("chatbot-lead-action", { 
+          detail: { type: detail.type, query: detail.query } 
+        }));
       }
     }
     window.addEventListener("chatbot-action", onChatAction as any);
     return () => {
       window.removeEventListener("chatbot-action", onChatAction as any);
     };
-  }, []);
+  }, [user]);
 
   // Show login success message when user first logs in
   useEffect(() => {
@@ -197,7 +210,9 @@ const AppContent = () => {
     function onChatNavigate(e: Event) {
       const detail = (e as CustomEvent).detail as { route: string; label?: string } | undefined;
       if (!detail?.route) return;
-      navigate(detail.route);
+      try {
+        navigate(detail.route);
+      } catch {}
       toast({ title: "Navigation", description: `Opening my ${detail.label || detail.route.replace('/', '')}` });
     }
     window.addEventListener("chatbot-navigate", onChatNavigate as any);

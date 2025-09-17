@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,15 @@ const CreateEmployeeModal = ({ onCreateEmployee, trigger }: CreateEmployeeModalP
     password: ""
   });
   const { toast } = useToast();
+
+  // Allow external open signal via global event
+  useEffect(() => {
+    function onOpen() {
+      setOpen(true);
+    }
+    window.addEventListener("open-create-employee", onOpen);
+    return () => window.removeEventListener("open-create-employee", onOpen);
+  }, []);
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({
