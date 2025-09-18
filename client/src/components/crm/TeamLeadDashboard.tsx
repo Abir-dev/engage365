@@ -381,6 +381,7 @@ const TeamLeadDashboard = ({
                 userRole="team_lead"
                 selectedLeads={selectedLeads}
                 onSelectMultiple={setSelectedLeads}
+                teamMembers={teamMembers}
               />
             </CardContent>
           </Card>
@@ -428,6 +429,7 @@ const TeamLeadDashboard = ({
                   userRole="team_lead"
                   selectedLeads={selectedLeads}
                   onSelectMultiple={setSelectedLeads}
+                  teamMembers={teamMembers}
                 />
               ) : (
                 <div className="text-center py-12">
@@ -472,6 +474,7 @@ const TeamLeadDashboard = ({
                 showBulkActions={true}
                 selectedLeads={selectedLeads}
                 onSelectMultiple={setSelectedLeads}
+                teamMembers={teamMembers}
               />
             </CardContent>
           </Card>
@@ -498,6 +501,7 @@ const TeamLeadDashboard = ({
                   userRole="team_lead"
                   onSelectLead={setSelectedLeadForReview}
                   selectedLead={selectedLeadForReview}
+                  teamMembers={teamMembers}
                 />
               </CardContent>
             </Card>

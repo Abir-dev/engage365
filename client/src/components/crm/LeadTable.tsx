@@ -224,7 +224,7 @@ const LeadTable = ({
             </SelectContent>
           </Select>
 
-          {userRole === "admin" && teamMembers.length > 0 && (
+          {(userRole === "admin" || userRole === "team_lead") && teamMembers.length > 0 && (
             <Select
               value={ownerFilter}
               onValueChange={(value: string) => setOwnerFilter(value)}
