@@ -109,10 +109,21 @@ const transformLead = (lead: any): Lead => {
   };
 };
 
-// Fetch all leads for admin dashboard
-export const fetchAllLeads = async (): Promise<Lead[]> => {
+// Fetch all leads for admin dashboard with pagination support
+export const fetchAllLeads = async (page: number = 1, limit: number = 1000): Promise<Lead[]> => {
   try {
-    const response = await fetch(`${API_BASE_URL}/leads/all`, {
+    // TODO: For proper pagination later, we should:
+    // 1. Return pagination metadata (total count, current page, etc.)
+    // 2. Add search/filter parameters
+    // 3. Add sorting options
+    // 4. Consider implementing infinite scroll or virtual scrolling for better UX
+    
+    const queryParams = new URLSearchParams({
+      page: page.toString(),
+      limit: limit.toString()
+    });
+
+    const response = await fetch(`${API_BASE_URL}/leads/all?${queryParams}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',

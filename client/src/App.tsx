@@ -8,7 +8,8 @@ import AdminDashboard from "@/components/crm/AdminDashboard";
 import TeamLeadDashboard from "@/components/crm/TeamLeadDashboard";
 import EmployeeDashboard from "@/components/crm/EmployeeDashboard";
 import CreateLeadModal from "@/components/crm/CreateLeadModal";
-import { Lead } from "@/components/crm/LeadCard";
+// Remove this import as we're using Lead from leadsService
+// import { Lead } from "@/components/crm/LeadCard";
 import { mockLeads, mockUsers, mockAnalytics } from "@/data/mockData";
 import { UserProvider, useUser } from "./contexts/UserContext";
 import { ChatWidget } from "./components/chatbot";
@@ -32,6 +33,7 @@ import {
 interface User {
   id: string;
   name: string;
+  username?: string; // Add username for compatibility
   email: string;
   role: "admin" | "team_lead" | "employee";
   department: string;
@@ -41,7 +43,7 @@ interface User {
 const AppContent = () => {
   const { user, isAuthenticated, isLoading, logout } = useUser();
   const navigate = useNavigate();
-  const [leads, setLeads] = useState<Lead[]>([]);
+  const [leads, setLeads] = useState<ApiLead[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -109,7 +111,7 @@ const AppContent = () => {
         });
         const leadsData =
           user.role === "ADMIN"
-            ? await fetchAllLeads()
+            ? await fetchAllLeads(1, 1000) // TODO: For proper pagination, make this configurable
             : await fetchLeads(user.id);
         console.log("Debug - Fetched leads data:", leadsData);
         setLeads(leadsData);
@@ -227,11 +229,11 @@ const AppContent = () => {
     });
   };
 
-  const handleCreateLead = async (newLead: Partial<Lead>) => {
+  const handleCreateLead = async (newLead: Partial<ApiLead>) => {
     // Only add to UI immediately if approved; pending requests should be admin-only
     setLeads((prev) => {
       if ((newLead as any)?.isApproved === false) return prev;
-      return [newLead as Lead, ...prev];
+      return [newLead as ApiLead, ...prev];
     });
   };
 
@@ -397,14 +399,14 @@ const AppContent = () => {
     }
   };
 
-  const handleViewLead = (lead: Lead) => {
+  const handleViewLead = (lead: ApiLead) => {
     toast({
       title: "Opening Lead Details",
       description: `Viewing details for ${lead.name}`,
     });
   };
 
-  const handleEditLead = (lead: Lead) => {
+  const handleEditLead = (lead: ApiLead) => {
     toast({
       title: "Edit Lead",
       description: `Editing ${lead.name}`,
@@ -413,7 +415,7 @@ const AppContent = () => {
 
   const handleUpdateLead = async (
     leadId: string,
-    updatedData: Partial<Lead>
+    updatedData: Partial<ApiLead>
   ) => {
     console.log('App - Updating lead:', { leadId, updatedData });
     
@@ -624,7 +626,7 @@ const AppContent = () => {
             <>
               <TeamLeadDashboard
                 leads={leads.filter((l) => l.isApproved !== false)}
-                currentUser={user}
+                currentUser={{id: user.id, username: user.name, email: user.email}}
                 teamMembers={teamMembers}
                 onAssignLeads={handleAssignLeads}
                 onUnassignLeads={handleUnassignLeads}
@@ -640,7 +642,7 @@ const AppContent = () => {
           {userRole === "employee" && (
             <EmployeeDashboard
               leads={leads.filter((l) => l.isApproved !== false)}
-              currentUser={user}
+              currentUser={{name: user.name, id: user.id, email: user.email}}
               onRequestLead={() => setShowCreateModal(true)}
               onViewLead={handleViewLead}
               onEditLead={handleEditLead}

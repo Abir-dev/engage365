@@ -94,9 +94,20 @@ router.get('/', async (req, res) => {
   }
 });
 
-//GET /api/leads/all - Get all leads (admin only)
+//GET /api/leads/all - Get all leads (admin only) with pagination support
 router.get('/all', async (req, res) => {
   try {
+    // Extract pagination parameters from query string
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = parseInt(req.query.limit as string) || 1000; // Default to 1000 as requested
+    const offset = (page - 1) * limit;
+
+    // TODO: For proper pagination later, we should:
+    // 1. Add total count query for pagination metadata
+    // 2. Add search/filter parameters
+    // 3. Add sorting options
+    // 4. Consider cursor-based pagination for better performance with large datasets
+
     const leads = await prisma.leads.findMany({
       include: {
         createdBy: {
@@ -160,9 +171,18 @@ router.get('/all', async (req, res) => {
       },
       orderBy: {
         id: 'desc'
-      }
+      },
+      // Apply pagination
+      skip: offset,
+      take: limit
     });
 
+    // TODO: For proper pagination, we should also return:
+    // - total count of records
+    // - current page
+    // - total pages
+    // - hasNext/hasPrevious flags
+    // For now, we'll just return the leads array to maintain compatibility
     res.json(leads);
   } catch (error) {
     logger.error("Error in getLeads controller:", error);

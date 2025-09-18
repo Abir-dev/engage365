@@ -110,6 +110,49 @@ interface AdminDashboardProps {
   onRefreshLeads?: () => Promise<void>;
 }
 
+/**
+ * AdminDashboard Component with Pagination Support
+ * 
+ * PAGINATION IMPLEMENTATION NOTES:
+ * ================================
+ * 
+ * Current Implementation (Phase 1):
+ * - Limited to first 1000 leads for performance
+ * - Server API supports pagination parameters (page, limit)
+ * - Client service function accepts pagination parameters
+ * - Basic pagination state management in place
+ * - UI shows pagination info and loading states
+ * 
+ * TODO: Future Pagination Enhancements (Phase 2):
+ * ===============================================
+ * 1. Server-side improvements:
+ *    - Add total count query for pagination metadata
+ *    - Return pagination info (totalPages, hasNext, hasPrevious)
+ *    - Add search/filter parameters
+ *    - Add sorting options
+ *    - Consider cursor-based pagination for large datasets
+ * 
+ * 2. Client-side improvements:
+ *    - Implement proper pagination controls (Previous/Next buttons)
+ *    - Add page number indicators
+ *    - Add page size selector
+ *    - Add jump to page functionality
+ *    - Implement infinite scroll or virtual scrolling
+ *    - Add search and filter functionality
+ *    - Add sorting controls
+ * 
+ * 3. Performance optimizations:
+ *    - Implement virtual scrolling for large datasets
+ *    - Add caching for previously loaded pages
+ *    - Add optimistic updates for better UX
+ *    - Consider implementing server-side filtering/sorting
+ * 
+ * 4. UX improvements:
+ *    - Add loading skeletons
+ *    - Add error states and retry functionality
+ *    - Add keyboard navigation
+ *    - Add URL-based pagination state
+ */
 const AdminDashboard = ({
   leads,
   analytics,
@@ -153,6 +196,18 @@ const AdminDashboard = ({
   const [selectSource, setSelectSource] = useState<"unassigned" | "all">("all");
   const [openEmployeeModal, setOpenEmployeeModal] = useState(false);
   const [tabValue, setTabValue] = useState("overview");
+  
+  // TODO: Pagination state management
+  // For now, we're limiting to first 1000 leads as requested
+  // Later, we can implement proper pagination with:
+  // - currentPage, totalPages, pageSize
+  // - loading states for page transitions
+  // - search/filter functionality
+  // - infinite scroll or virtual scrolling for better performance
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize] = useState(1000); // Fixed at 1000 for now as requested
+  const [isLoadingLeads, setIsLoadingLeads] = useState(false);
+  const [totalLeadsCount, setTotalLeadsCount] = useState(0); // TODO: Get from API response
 
   // Admin can see all leads - no additional filtering needed
   const pendingLeads = leads.filter((lead) => lead.isApproved === false);
@@ -400,6 +455,27 @@ const AdminDashboard = ({
     const ids = pool.slice(0, count).map((l) => l.id);
     setSelectedLeads(ids);
     setShowSelectMultipleModal(false);
+  };
+
+  // TODO: Function to handle pagination changes
+  // This will be used when implementing proper pagination later
+  const handlePageChange = async (newPage: number) => {
+    setIsLoadingLeads(true);
+    try {
+      // TODO: Call onRefreshLeads with new page parameters
+      // For now, we'll just update the current page state
+      setCurrentPage(newPage);
+      // Later: await onRefreshLeads?.(newPage, pageSize);
+    } catch (error) {
+      console.error('Error changing page:', error);
+      toast({
+        title: "Error",
+        description: "Failed to load page. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingLeads(false);
+    }
   };
 
   // Listen to global open-create-employee event
@@ -796,6 +872,13 @@ const AdminDashboard = ({
                 onSelectMultiple={setSelectedLeads}
                 teamMembers={teamMembers}
               />
+              
+              {/* TODO: Pagination info for unassigned leads */}
+              <div className="mt-4 pt-4 border-t border-border">
+                <div className="text-sm text-muted-foreground">
+                  Showing {unassignedLeads.length} unassigned leads (from first 1000 total leads)
+                </div>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
@@ -808,9 +891,13 @@ const AdminDashboard = ({
                   <CardTitle className="text-lg font-semibold flex items-center">
                     <Users className="h-5 w-5 mr-2 text-primary" />
                     All Leads ({leads.length})
+                    {/* TODO: Show loading indicator when fetching new pages */}
+                    {isLoadingLeads && (
+                      <div className="ml-2 h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                    )}
                   </CardTitle>
                   <p className="text-muted-foreground text-sm mt-1">
-                    Manage and assign leads to team members
+                    Manage and assign leads to team members (showing first 1000 leads)
                   </p>
                 </div>
                 {!selectedLeads.length && (
@@ -893,6 +980,44 @@ const AdminDashboard = ({
                 onSelectMultiple={setSelectedLeads}
                 teamMembers={teamMembers}
               />
+              
+              {/* TODO: Pagination Controls */}
+              {/* For now, we're showing a simple info message about the 1000 lead limit */}
+              {/* Later, we can implement proper pagination controls with: */}
+              {/* - Previous/Next buttons */}
+              {/* - Page number indicators */}
+              {/* - Page size selector */}
+              {/* - Jump to page functionality */}
+              <div className="mt-4 pt-4 border-t border-border">
+                <div className="flex items-center justify-between text-sm text-muted-foreground">
+                  <div>
+                    Showing {leads.length} leads (limited to first 1000 for performance)
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    {/* TODO: Add proper pagination controls here */}
+                    <span>Page 1 of 1</span>
+                    {/* Example of what proper pagination would look like:
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      disabled={currentPage === 1}
+                      onClick={() => setCurrentPage(currentPage - 1)}
+                    >
+                      Previous
+                    </Button>
+                    <span>Page {currentPage} of {Math.ceil(totalLeadsCount / pageSize)}</span>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      disabled={currentPage >= Math.ceil(totalLeadsCount / pageSize)}
+                      onClick={() => setCurrentPage(currentPage + 1)}
+                    >
+                      Next
+                    </Button>
+                    */}
+                  </div>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
