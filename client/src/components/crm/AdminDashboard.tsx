@@ -848,7 +848,7 @@ const AdminDashboard = ({
                   <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => openSelectMultiple("unassigned")}
+                  onClick={() => openSelectMultiple("all")}
                 >
                   Select Multiple
                 </Button>
