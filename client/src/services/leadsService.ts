@@ -109,18 +109,50 @@ const transformLead = (lead: any): Lead => {
   };
 };
 
+// Pagination response interface
+export interface PaginationResponse {
+  leads: Lead[];
+  pagination: {
+    currentPage: number;
+    totalPages: number;
+    totalCount: number;
+    limit: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+    nextPage: number | null;
+    previousPage: number | null;
+  };
+  filters: {
+    search: string;
+    status: string;
+    leadType: string;
+    owner: string;
+    sortBy: string;
+    sortOrder: string;
+  };
+}
+
 // Fetch all leads for admin dashboard with pagination support
-export const fetchAllLeads = async (page: number = 1, limit: number = 1000): Promise<Lead[]> => {
+export const fetchAllLeads = async (
+  page: number = 1, 
+  limit: number = 100,
+  search: string = '',
+  status: string = '',
+  leadType: string = '',
+  owner: string = '',
+  sortBy: string = 'id',
+  sortOrder: string = 'desc'
+): Promise<PaginationResponse> => {
   try {
-    // TODO: For proper pagination later, we should:
-    // 1. Return pagination metadata (total count, current page, etc.)
-    // 2. Add search/filter parameters
-    // 3. Add sorting options
-    // 4. Consider implementing infinite scroll or virtual scrolling for better UX
-    
     const queryParams = new URLSearchParams({
       page: page.toString(),
-      limit: limit.toString()
+      limit: limit.toString(),
+      search,
+      status,
+      leadType,
+      owner,
+      sortBy,
+      sortOrder
     });
 
     const response = await fetch(`${API_BASE_URL}/leads/all?${queryParams}`, {
@@ -136,22 +168,51 @@ export const fetchAllLeads = async (page: number = 1, limit: number = 1000): Pro
     }
 
     const data = await response.json();
-    const rawLeads = data.leads || data;
-    return rawLeads.map(transformLead);
+    
+    // Transform the leads data
+    const transformedLeads = data.leads.map(transformLead);
+    
+    return {
+      leads: transformedLeads,
+      pagination: data.pagination,
+      filters: data.filters
+    };
   } catch (error) {
     console.error('Error fetching all leads:', error);
     throw error;
   }
 };
 
-// Fetch leads for team lead and employee dashboards
-export const fetchLeads = async (userId: string): Promise<Lead[]> => {
+// Fetch leads for team lead and employee dashboards with pagination support
+export const fetchLeads = async (
+  userId: string,
+  page: number = 1,
+  limit: number = 100,
+  search: string = '',
+  status: string = '',
+  leadType: string = '',
+  owner: string = '',
+  sortBy: string = 'id',
+  sortOrder: string = 'desc'
+): Promise<PaginationResponse> => {
   try {
     // Get token from sessionStorage (primary) or localStorage (fallback)
     const token = sessionStorage.getItem('jwt_token') || localStorage.getItem('jwt_token_backup');
     console.log('Debug - Token for leads request:', token ? 'Present' : 'Missing');
     
-    const url = `${API_BASE_URL}/leads?userId=${encodeURIComponent(userId)}`;
+    const queryParams = new URLSearchParams({
+      userId,
+      page: page.toString(),
+      limit: limit.toString(),
+      search,
+      status,
+      leadType,
+      owner,
+      sortBy,
+      sortOrder
+    });
+    
+    const url = `${API_BASE_URL}/leads?${queryParams}`;
     console.log('Debug - Fetching leads from:', url);
     
     const response = await fetch(url, {
@@ -172,10 +233,16 @@ export const fetchLeads = async (userId: string): Promise<Lead[]> => {
 
     const data = await response.json();
     console.log('Debug - Raw leads API response:', data);
-    const rawLeads = data.leads || data;
-    const transformedLeads = rawLeads.map(transformLead);
+    
+    // Transform the leads data
+    const transformedLeads = data.leads.map(transformLead);
     console.log('Debug - Transformed leads:', transformedLeads);
-    return transformedLeads;
+    
+    return {
+      leads: transformedLeads,
+      pagination: data.pagination,
+      filters: data.filters
+    };
   } catch (error) {
     console.error('Error fetching leads:', error);
     throw error;
@@ -500,15 +567,29 @@ export const deleteLead = async (leadId: string, userId: string): Promise<void> 
 };
 
 // Set up real-time updates using polling (can be replaced with WebSocket later)
-export const useRealtimeLeads = (userId: string, intervalMs: number = 30000) => {
+export const useRealtimeLeads = (
+  userId: string, 
+  page: number = 1,
+  limit: number = 100,
+  search: string = '',
+  status: string = '',
+  leadType: string = '',
+  sortBy: string = 'id',
+  sortOrder: string = 'desc',
+  intervalMs: number = 30000
+) => {
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [pagination, setPagination] = useState<PaginationResponse['pagination'] | null>(null);
+  const [filters, setFilters] = useState<PaginationResponse['filters'] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = async () => {
     try {
-      const data = await fetchLeads(userId);
-      setLeads(data);
+      const data = await fetchLeads(userId, page, limit, search, status, leadType, sortBy, sortOrder);
+      setLeads(data.leads);
+      setPagination(data.pagination);
+      setFilters(data.filters);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch leads');
@@ -522,7 +603,14 @@ export const useRealtimeLeads = (userId: string, intervalMs: number = 30000) => 
     
     const interval = setInterval(fetchData, intervalMs);
     return () => clearInterval(interval);
-  }, [userId, intervalMs]);
+  }, [userId, page, limit, search, status, leadType, sortBy, sortOrder, intervalMs]);
 
-  return { leads, isLoading, error, refetch: fetchData };
+  return { 
+    leads, 
+    pagination, 
+    filters, 
+    isLoading, 
+    error, 
+    refetch: fetchData 
+  };
 };

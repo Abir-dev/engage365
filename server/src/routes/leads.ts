@@ -5,7 +5,7 @@ import { LeadStatus, LeadType } from '../generated/prisma';
 
 const router = express.Router();
 
-// GET /api/leads - Get all leads (filtered by user)
+// GET /api/leads - Get all leads (filtered by user) with pagination support
 router.get('/', async (req, res) => {
   try {
     const { userId } = req.query;
@@ -14,14 +14,94 @@ router.get('/', async (req, res) => {
       return res.status(400).json({ error: 'UserId is required' });
     }
 
-    const leads = await prisma.leads.findMany({
-      where: {
+    // Extract pagination parameters from query string
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = parseInt(req.query.limit as string) || 100; // Default to 100 as requested
+    const offset = (page - 1) * limit;
+
+    // Extract search and filter parameters
+    const search = req.query.search as string || '';
+    const status = req.query.status as string || '';
+    const leadType = req.query.leadType as string || '';
+    const owner = req.query.owner as string || '';
+    const sortBy = req.query.sortBy as string || 'id';
+    const sortOrder = req.query.sortOrder as string || 'desc';
+
+    // Build where clause for filtering
+    const whereClause: any = {
         accessibleBy: {
           some: {
             id: userId
           }
         }
-      },
+    };
+
+    // Search functionality - search across multiple fields
+    if (search) {
+      whereClause.OR = [
+        { customerName: { contains: search, mode: 'insensitive' } },
+        { firstName: { contains: search, mode: 'insensitive' } },
+        { lastName: { contains: search, mode: 'insensitive' } },
+        { contactNumber: { contains: search, mode: 'insensitive' } },
+        { phone: { contains: search, mode: 'insensitive' } },
+        { emailId: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+        { leadId: { contains: search, mode: 'insensitive' } }
+      ];
+    }
+
+    // Status filter
+    if (status && status !== 'all') {
+      whereClause.OR = whereClause.OR ? [
+        ...whereClause.OR,
+        { status: status },
+        { currentStatus: status }
+      ] : [
+        { status: status },
+        { currentStatus: status }
+      ];
+    }
+
+    // Lead type filter
+    if (leadType && leadType !== 'all') {
+      whereClause.leadType = leadType;
+    }
+
+    // Owner filter
+    if (owner && owner !== 'all') {
+      if (owner === 'unassigned') {
+        whereClause.ownerId = null;
+      } else {
+        whereClause.owner = {
+          id: owner
+        };
+      }
+    }
+
+    // Build orderBy clause
+    const orderBy: any = {};
+    if (sortBy === 'date') {
+      orderBy.date = sortOrder;
+    } else if (sortBy === 'customerName') {
+      orderBy.customerName = sortOrder;
+    } else if (sortBy === 'status') {
+      orderBy.status = sortOrder;
+    } else if (sortBy === 'createdAt') {
+      orderBy.createdAt = sortOrder;
+    } else if (sortBy === 'updatedAt') {
+      orderBy.updatedAt = sortOrder;
+    } else {
+      orderBy.id = sortOrder;
+    }
+
+    // Get total count for pagination metadata
+    const totalCount = await prisma.leads.count({
+      where: whereClause
+    });
+
+    // Get paginated leads
+    const leads = await prisma.leads.findMany({
+      where: whereClause,
       include: {
         createdBy: {
           select: {
@@ -82,12 +162,38 @@ router.get('/', async (req, res) => {
           }
         }
       },
-      orderBy: {
-        id: 'desc'
-      }
+      orderBy: orderBy,
+      skip: offset,
+      take: limit
     });
 
-    res.json(leads);
+    // Calculate pagination metadata
+    const totalPages = Math.ceil(totalCount / limit);
+    const hasNextPage = page < totalPages;
+    const hasPreviousPage = page > 1;
+
+    // Return paginated response with metadata
+    res.json({
+      leads,
+      pagination: {
+        currentPage: page,
+        totalPages,
+        totalCount,
+        limit,
+        hasNextPage,
+        hasPreviousPage,
+        nextPage: hasNextPage ? page + 1 : null,
+        previousPage: hasPreviousPage ? page - 1 : null
+      },
+      filters: {
+        search,
+        status,
+        leadType,
+        owner,
+        sortBy,
+        sortOrder
+      }
+    });
   } catch (error) {
     logger.error("Error in getLeads controller:", error);
     res.status(500).json({ error: "Failed to get leads" });
@@ -99,16 +205,86 @@ router.get('/all', async (req, res) => {
   try {
     // Extract pagination parameters from query string
     const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 1000; // Default to 1000 as requested
+    const limit = parseInt(req.query.limit as string) || 100; // Default to 100 as requested
     const offset = (page - 1) * limit;
 
-    // TODO: For proper pagination later, we should:
-    // 1. Add total count query for pagination metadata
-    // 2. Add search/filter parameters
-    // 3. Add sorting options
-    // 4. Consider cursor-based pagination for better performance with large datasets
+    // Extract search and filter parameters
+    const search = req.query.search as string || '';
+    const status = req.query.status as string || '';
+    const leadType = req.query.leadType as string || '';
+    const owner = req.query.owner as string || '';
+    const sortBy = req.query.sortBy as string || 'id';
+    const sortOrder = req.query.sortOrder as string || 'desc';
 
+    // Build where clause for filtering
+    const whereClause: any = {};
+
+    // Search functionality - search across multiple fields
+    if (search) {
+      whereClause.OR = [
+        { customerName: { contains: search, mode: 'insensitive' } },
+        { firstName: { contains: search, mode: 'insensitive' } },
+        { lastName: { contains: search, mode: 'insensitive' } },
+        { contactNumber: { contains: search, mode: 'insensitive' } },
+        { phone: { contains: search, mode: 'insensitive' } },
+        { emailId: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+        { leadId: { contains: search, mode: 'insensitive' } }
+      ];
+    }
+
+    // Status filter
+    if (status && status !== 'all') {
+      whereClause.OR = whereClause.OR ? [
+        ...whereClause.OR,
+        { status: status },
+        { currentStatus: status }
+      ] : [
+        { status: status },
+        { currentStatus: status }
+      ];
+    }
+
+    // Lead type filter
+    if (leadType && leadType !== 'all') {
+      whereClause.leadType = leadType;
+    }
+
+    // Owner filter
+    if (owner && owner !== 'all') {
+      if (owner === 'unassigned') {
+        whereClause.ownerId = null;
+      } else {
+        whereClause.owner = {
+          id: owner
+        };
+      }
+    }
+
+    // Build orderBy clause
+    const orderBy: any = {};
+    if (sortBy === 'date') {
+      orderBy.date = sortOrder;
+    } else if (sortBy === 'customerName') {
+      orderBy.customerName = sortOrder;
+    } else if (sortBy === 'status') {
+      orderBy.status = sortOrder;
+    } else if (sortBy === 'createdAt') {
+      orderBy.createdAt = sortOrder;
+    } else if (sortBy === 'updatedAt') {
+      orderBy.updatedAt = sortOrder;
+    } else {
+      orderBy.id = sortOrder;
+    }
+
+    // Get total count for pagination metadata
+    const totalCount = await prisma.leads.count({
+      where: whereClause
+    });
+
+    // Get paginated leads
     const leads = await prisma.leads.findMany({
+      where: whereClause,
       include: {
         createdBy: {
           select: {
@@ -169,21 +345,38 @@ router.get('/all', async (req, res) => {
           }
         }
       },
-      orderBy: {
-        id: 'desc'
-      },
-      // Apply pagination
+      orderBy: orderBy,
       skip: offset,
       take: limit
     });
 
-    // TODO: For proper pagination, we should also return:
-    // - total count of records
-    // - current page
-    // - total pages
-    // - hasNext/hasPrevious flags
-    // For now, we'll just return the leads array to maintain compatibility
-    res.json(leads);
+    // Calculate pagination metadata
+    const totalPages = Math.ceil(totalCount / limit);
+    const hasNextPage = page < totalPages;
+    const hasPreviousPage = page > 1;
+
+    // Return paginated response with metadata
+    res.json({
+      leads,
+      pagination: {
+        currentPage: page,
+        totalPages,
+        totalCount,
+        limit,
+        hasNextPage,
+        hasPreviousPage,
+        nextPage: hasNextPage ? page + 1 : null,
+        previousPage: hasPreviousPage ? page - 1 : null
+      },
+      filters: {
+        search,
+        status,
+        leadType,
+        owner,
+        sortBy,
+        sortOrder
+      }
+    });
   } catch (error) {
     logger.error("Error in getLeads controller:", error);
     res.status(500).json({ error: "Failed to get leads" });

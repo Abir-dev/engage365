@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Table,
   TableBody,
@@ -50,6 +50,21 @@ interface LeadTableProps {
   teamMembers?: Array<{
     username: string; id: string; name: string; role: string 
 }>;
+  // Server-side filtering props
+  searchTerm?: string;
+  statusFilter?: string;
+  ownerFilter?: string;
+  leadTypeFilter?: string;
+  sortBy?: string;
+  sortOrder?: string;
+  onSearchChange?: (search: string) => void;
+  onStatusChange?: (status: string) => void;
+  onOwnerChange?: (owner: string) => void;
+  onLeadTypeChange?: (leadType: string) => void;
+  onSortByChange?: (sortBy: string) => void;
+  onSortOrderChange?: (sortOrder: string) => void;
+  onClearFilters?: () => void;
+  useServerSideFiltering?: boolean;
 }
 
 const LeadTable = ({
@@ -64,13 +79,36 @@ const LeadTable = ({
   onSelectLead,
   selectedLead,
   teamMembers = [],
+  // Server-side filtering props
+  searchTerm: externalSearchTerm,
+  statusFilter: externalStatusFilter,
+  ownerFilter: externalOwnerFilter,
+  leadTypeFilter: externalLeadTypeFilter,
+  sortBy: externalSortBy,
+  sortOrder: externalSortOrder,
+  onSearchChange,
+  onStatusChange,
+  onOwnerChange,
+  onLeadTypeChange,
+  onSortByChange,
+  onSortOrderChange,
+  onClearFilters,
+  useServerSideFiltering = false,
 }: LeadTableProps) => {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState<LeadStatus | PrismaLeadStatus | "all">("all");
-  const [ownerFilter, setOwnerFilter] = useState<string>("all");
-  const [sortBy, setSortBy] = useState<keyof Lead>("updatedAt");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+  // Local state for client-side filtering (fallback)
+  const [localSearchTerm, setLocalSearchTerm] = useState("");
+  const [localStatusFilter, setLocalStatusFilter] = useState<LeadStatus | PrismaLeadStatus | "all">("all");
+  const [localOwnerFilter, setLocalOwnerFilter] = useState<string>("all");
+  const [localSortBy, setLocalSortBy] = useState<keyof Lead>("updatedAt");
+  const [localSortOrder, setLocalSortOrder] = useState<"asc" | "desc">("desc");
   const [currentTime, setCurrentTime] = useState(new Date());
+
+  // Use external props if server-side filtering is enabled, otherwise use local state
+  const searchTerm = useServerSideFiltering ? (externalSearchTerm || "") : localSearchTerm;
+  const statusFilter = useServerSideFiltering ? (externalStatusFilter || "all") : localStatusFilter;
+  const ownerFilter = useServerSideFiltering ? (externalOwnerFilter || "all") : localOwnerFilter;
+  const sortBy = useServerSideFiltering ? (externalSortBy || "updatedAt") : localSortBy;
+  const sortOrder = useServerSideFiltering ? (externalSortOrder || "desc") : localSortOrder;
 
   // Update current time every minute for real-time display
   useEffect(() => {
@@ -81,7 +119,37 @@ const LeadTable = ({
     return () => clearInterval(interval);
   }, []);
 
-  const filteredLeads = leads
+  // Debounced search handler
+  const [searchInput, setSearchInput] = useState(searchTerm);
+  
+  useEffect(() => {
+    setSearchInput(searchTerm);
+  }, [searchTerm]);
+
+  const debouncedSearch = useCallback(
+    (() => {
+      let timeoutId: NodeJS.Timeout;
+      return (value: string) => {
+        clearTimeout(timeoutId);
+        timeoutId = setTimeout(() => {
+          if (useServerSideFiltering) {
+            onSearchChange?.(value);
+          } else {
+            setLocalSearchTerm(value);
+          }
+        }, 500); // 500ms delay
+      };
+    })(),
+    [useServerSideFiltering, onSearchChange]
+  );
+
+  const handleSearchInputChange = (value: string) => {
+    setSearchInput(value);
+    debouncedSearch(value);
+  };
+
+  // Use server-side filtered leads directly, or apply client-side filtering
+  const filteredLeads = useServerSideFiltering ? leads : leads
     .filter((lead) => {
       const matchesSearch =
         (
@@ -191,17 +259,21 @@ const LeadTable = ({
             <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
             <Input
               placeholder="Search leads..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              value={searchInput}
+              onChange={(e) => handleSearchInputChange(e.target.value)}
               className="pl-10"
             />
           </div>
 
           <Select
             value={statusFilter}
-            onValueChange={(value: LeadStatus | PrismaLeadStatus | "all") =>
-              setStatusFilter(value)
-            }
+            onValueChange={(value: LeadStatus | PrismaLeadStatus | "all") => {
+              if (useServerSideFiltering) {
+                onStatusChange?.(value);
+              } else {
+                setLocalStatusFilter(value);
+              }
+            }}
           >
             <SelectTrigger className="w-[140px]">
               <Filter className="h-4 w-4 mr-2" />
@@ -224,10 +296,44 @@ const LeadTable = ({
             </SelectContent>
           </Select>
 
+
+          {/* Lead Type Filter */}
+          <Select
+            value={externalLeadTypeFilter || "all"}
+            onValueChange={(value: string) => {
+              if (useServerSideFiltering) {
+                onLeadTypeChange?.(value);
+              }
+            }}
+          >
+            <SelectTrigger className="w-[140px]">
+              <Filter className="h-4 w-4 mr-2" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Types</SelectItem>
+              <SelectItem value="DIRECT_LEAD">Direct Lead</SelectItem>
+              <SelectItem value="REFERRAL_LEAD">Referral Lead</SelectItem>
+              <SelectItem value="WEBSITE_LEAD">Website Lead</SelectItem>
+              <SelectItem value="SOCIAL_MEDIA_LEAD">Social Media Lead</SelectItem>
+              <SelectItem value="COLD_CALL">Cold Call</SelectItem>
+              <SelectItem value="B2C_STUDENT">B2C Student</SelectItem>
+              <SelectItem value="B2B_COMPANY">B2B Company</SelectItem>
+              <SelectItem value="B2B_STUDENT">B2B Student</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {/* Owner Filter - Only for admin and team_lead */}
           {(userRole === "admin" || userRole === "team_lead") && teamMembers.length > 0 && (
             <Select
               value={ownerFilter}
-              onValueChange={(value: string) => setOwnerFilter(value)}
+              onValueChange={(value: string) => {
+                if (useServerSideFiltering) {
+                  onOwnerChange?.(value);
+                } else {
+                  setLocalOwnerFilter(value);
+                }
+              }}
             >
               <SelectTrigger className="w-[160px]">
                 <Users className="h-4 w-4 mr-2" />
@@ -235,7 +341,7 @@ const LeadTable = ({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Owners</SelectItem>
-                {/* <SelectItem value="unassigned">Unassigned</SelectItem> */}
+                <SelectItem value="unassigned">Unassigned</SelectItem>
                 {teamMembers.map((member) => (
                   <SelectItem key={member.id} value={member.id}>
                     {member.username}
@@ -243,6 +349,41 @@ const LeadTable = ({
                 ))}
               </SelectContent>
             </Select>
+          )}
+
+          {/* Sort Controls */}
+          {useServerSideFiltering && (
+            <>
+              <Select
+                value={sortBy}
+                onValueChange={(value: string) => onSortByChange?.(value)}
+              >
+                <SelectTrigger className="w-[140px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="id">ID</SelectItem>
+                  <SelectItem value="date">Date</SelectItem>
+                  <SelectItem value="customerName">Customer Name</SelectItem>
+                  <SelectItem value="status">Status</SelectItem>
+                  <SelectItem value="createdAt">Created Date</SelectItem>
+                  <SelectItem value="updatedAt">Updated Date</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={sortOrder}
+                onValueChange={(value: string) => onSortOrderChange?.(value)}
+              >
+                <SelectTrigger className="w-[120px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="desc">Descending</SelectItem>
+                  <SelectItem value="asc">Ascending</SelectItem>
+                </SelectContent>
+              </Select>
+            </>
           )}
         </div>
 

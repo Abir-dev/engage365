@@ -15,8 +15,6 @@ import { UserProvider, useUser } from "./contexts/UserContext";
 import { ChatWidget } from "./components/chatbot";
 import { useNavigate } from "react-router-dom";
 import {
-  fetchAllLeads,
-  fetchLeads,
   fetchAnalytics,
   fetchTeamMembers,
   createLead,
@@ -29,6 +27,7 @@ import {
   AnalyticsData,
   TeamMember,
 } from "@/services/leadsService";
+import { useLeadsData } from "@/hooks/useLeadsData";
 
 interface User {
   id: string;
@@ -43,12 +42,24 @@ interface User {
 const AppContent = () => {
   const { user, isAuthenticated, isLoading, logout } = useUser();
   const navigate = useNavigate();
-  const [leads, setLeads] = useState<ApiLead[]>([]);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [hasShownLoginSuccess, setHasShownLoginSuccess] = useState(false);
-  const [isLoadingData, setIsLoadingData] = useState(false);
+  
+  // Use the new leads data hook
+  const {
+    leads,
+    pagination,
+    filters,
+    isLoading: isLoadingLeads,
+    error: leadsError,
+    refetch: refetchLeads
+  } = useLeadsData({
+    userId: user?.id || '',
+    userRole: user?.role || '',
+    isAuthenticated
+  });
   
   // Listen to chatbot action events
   useEffect(() => {
@@ -97,25 +108,12 @@ const AppContent = () => {
     }
   }, [isAuthenticated]);
 
-  // Fetch data when user is authenticated
+  // Fetch analytics and team members when user is authenticated
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchAdditionalData = async () => {
       if (!isAuthenticated || !user) return;
 
-      setIsLoadingData(true);
       try {
-        // Fetch leads based on user role
-        console.log("Debug - Fetching leads for user:", {
-          userId: user.id,
-          role: user.role,
-        });
-        const leadsData =
-          user.role === "ADMIN"
-            ? await fetchAllLeads(1, 1000) // TODO: For proper pagination, make this configurable
-            : await fetchLeads(user.id);
-        console.log("Debug - Fetched leads data:", leadsData);
-        setLeads(leadsData);
-
         // Fetch analytics for admin
         if (user.role === "ADMIN") {
           try {
@@ -128,46 +126,46 @@ const AppContent = () => {
             );
             // Calculate analytics from leads if API fails
             const calculatedAnalytics = {
-              totalLeads: leadsData.length,
-              newLeads: leadsData.filter(
+              totalLeads: leads.length,
+              newLeads: leads.filter(
                 (l) => l.status === "new" || l.status === "NEW"
               ).length,
-              qualifiedLeads: leadsData.filter(
+              qualifiedLeads: leads.filter(
                 (l) =>
                   l.status === "qualified" ||
                   l.status === "IN_PIPELINE" ||
                   l.status === "ATTENDED"
               ).length,
-              contactedLeads: leadsData.filter(
+              contactedLeads: leads.filter(
                 (l) =>
                   l.status === "contacted" || l.status === "ALREADY_CONTACTED"
               ).length,
-              lostLeads: leadsData.filter(
+              lostLeads: leads.filter(
                 (l) =>
                   l.status === "lost" ||
                   l.status === "NOT_ATTENDED" ||
                   l.status === "NOT_INTERESTED" ||
                   l.status === "DO_NOT_PICKUP"
               ).length,
-              pendingLeads: leadsData.filter(
+              pendingLeads: leads.filter(
                 (l) =>
                   l.status === "pending" ||
                   l.status === "CALL_AGAIN" ||
                   l.status === "LATER"
               ).length,
-              totalValue: leadsData.reduce(
+              totalValue: leads.reduce(
                 (sum, lead) => sum + (lead.value || 0),
                 0
               ),
               conversionRate:
                 Math.round(
-                  (leadsData.filter(
+                  (leads.filter(
                     (l) =>
                       l.status === "qualified" ||
                       l.status === "IN_PIPELINE" ||
                       l.status === "ATTENDED"
                   ).length /
-                    leadsData.length) *
+                    leads.length) *
                     100
                 ) || 0,
             };
@@ -189,23 +187,12 @@ const AppContent = () => {
           }
         }
       } catch (error) {
-        console.error("Error fetching data:", error);
-        toast({
-          title: "Error",
-          description: "Failed to load data. Using offline mode.",
-          variant: "destructive",
-        });
-        // Fallback to mock data
-        setLeads(mockLeads);
-        setAnalytics(mockAnalytics);
-        setTeamMembers(mockUsers.filter((u) => u.role === "employee"));
-      } finally {
-        setIsLoadingData(false);
+        console.error("Error fetching additional data:", error);
       }
     };
 
-    fetchData();
-  }, [isAuthenticated, user]);
+    fetchAdditionalData();
+  }, [isAuthenticated, user, leads]);
 
   // Respond to chatbot navigation events
   useEffect(() => {
@@ -230,11 +217,8 @@ const AppContent = () => {
   };
 
   const handleCreateLead = async (newLead: Partial<ApiLead>) => {
-    // Only add to UI immediately if approved; pending requests should be admin-only
-    setLeads((prev) => {
-      if ((newLead as any)?.isApproved === false) return prev;
-      return [newLead as ApiLead, ...prev];
-    });
+    // Refresh leads data after creating a new lead
+    await refetchLeads();
   };
 
   const handleApproveLead = async (leadId: string) => {
@@ -242,19 +226,6 @@ const AppContent = () => {
       console.log('Approving lead:', leadId, 'with user ID:', user?.id);
       await approveLead(leadId, user?.id || '');
       
-      // Update local state immediately for better UX
-      setLeads((prev) =>
-        prev.map((lead) =>
-          lead.id === leadId
-            ? {
-                ...lead,
-                isApproved: true,
-                updatedAt: new Date().toISOString(),
-              }
-            : lead
-        )
-      );
-
       const lead = leads.find((l) => l.id === leadId);
       toast({
         title: "Lead Approved",
@@ -262,14 +233,7 @@ const AppContent = () => {
       });
 
       // Refresh data from server to ensure consistency
-      if (user?.role === "ADMIN") {
-        try {
-          const refreshedLeads = await fetchAllLeads();
-          setLeads(refreshedLeads);
-        } catch (refreshError) {
-          console.warn("Failed to refresh leads after approval:", refreshError);
-        }
-      }
+      await refetchLeads();
     } catch (error) {
       console.error("Error approving lead:", error);
       toast({
@@ -284,9 +248,6 @@ const AppContent = () => {
     try {
       await rejectLead(leadId);
       
-      // Update local state immediately for better UX
-      setLeads((prev) => prev.filter((lead) => lead.id !== leadId));
-
       const lead = leads.find((l) => l.id === leadId);
       toast({
         title: "Lead Rejected",
@@ -295,14 +256,7 @@ const AppContent = () => {
       });
 
       // Refresh data from server to ensure consistency
-      if (user?.role === "ADMIN") {
-        try {
-          const refreshedLeads = await fetchAllLeads();
-          setLeads(refreshedLeads);
-        } catch (refreshError) {
-          console.warn("Failed to refresh leads after rejection:", refreshError);
-        }
-      }
+      await refetchLeads();
     } catch (error) {
       console.error("Error rejecting lead:", error);
       toast({
@@ -335,17 +289,8 @@ const AppContent = () => {
         teamMembers.find((u) => u.id === assigneeId) ||
         mockUsers.find((u) => u.id === assigneeId);
 
-      setLeads((prev) =>
-        prev.map((lead) =>
-          leadIds.includes(lead.id)
-            ? {
-                ...lead,
-                owner: assignee?.name,
-                updatedAt: new Date().toISOString(),
-              }
-            : lead
-        )
-      );
+      // Refresh leads data after assignment
+      await refetchLeads();
 
       toast({
         title: "Leads Assigned",
@@ -373,17 +318,8 @@ const AppContent = () => {
         teamMembers.find((u) => u.id === unassigneeId) ||
         mockUsers.find((u) => u.id === unassigneeId);
 
-      setLeads((prev) =>
-        prev.map((lead) =>
-          leadIds.includes(lead.id)
-            ? {
-                ...lead,
-                owner: lead.createdBy?.username || "Unassigned",
-                updatedAt: new Date().toISOString(),
-              }
-            : lead
-        )
-      );
+      // Refresh leads data after unassignment
+      await refetchLeads();
 
       toast({
         title: "Leads Unassigned",
@@ -424,20 +360,8 @@ const AppContent = () => {
       const updatedLead = await updateLead(leadId, updatedData, user?.id);
       console.log('App - Lead updated on server:', updatedLead);
       
-      // Update the local state to reflect the changes
-      setLeads((prev) =>
-        prev.map((lead) =>
-          lead.id === leadId
-            ? { 
-                ...lead, 
-                ...updatedLead, 
-                updatedAt: new Date().toISOString(),
-                // Ensure modifiedUser is set if not already present
-                modifiedUser: updatedLead.modifiedUser || lead.modifiedUser
-              }
-            : lead
-        )
-      );
+      // Refresh leads data after update
+      await refetchLeads();
       
       console.log('App - Lead state updated successfully');
     } catch (error) {
@@ -447,8 +371,8 @@ const AppContent = () => {
   };
 
   const handleDeleteLead = async (leadId: string) => {
-    // Remove the lead from the local state
-    setLeads((prev) => prev.filter((lead) => lead.id !== leadId));
+    // Refresh leads data after deletion
+    await refetchLeads();
 
     // Show success message
     toast({
@@ -461,9 +385,7 @@ const AppContent = () => {
     if (!user) return;
     
     try {
-      setIsLoadingData(true);
-      const leadsData = user.role === "ADMIN" ? await fetchAllLeads() : await fetchLeads(user.id);
-      setLeads(leadsData);
+      await refetchLeads();
       console.log("Leads refreshed successfully");
     } catch (error) {
       console.error("Error refreshing leads:", error);
@@ -472,9 +394,121 @@ const AppContent = () => {
         description: "Failed to refresh leads data.",
         variant: "destructive",
       });
-    } finally {
-      setIsLoadingData(false);
     }
+  };
+
+  // Pagination handlers - now use refetch with current filters
+  const handlePageChange = (page: number) => {
+    refetchLeads({
+      page,
+      limit: pagination?.limit || 100,
+      search: filters?.search || '',
+      status: filters?.status || 'all',
+      leadType: filters?.leadType || 'all',
+      owner: filters?.owner || 'all',
+      sortBy: filters?.sortBy || 'id',
+      sortOrder: filters?.sortOrder || 'desc'
+    });
+  };
+
+  const handleLimitChange = (limit: number) => {
+    refetchLeads({
+      page: 1, // Reset to first page when changing limit
+      limit,
+      search: filters?.search || '',
+      status: filters?.status || 'all',
+      leadType: filters?.leadType || 'all',
+      owner: filters?.owner || 'all',
+      sortBy: filters?.sortBy || 'id',
+      sortOrder: filters?.sortOrder || 'desc'
+    });
+  };
+
+  const handleSearchChange = (search: string) => {
+    refetchLeads({
+      page: 1, // Reset to first page when searching
+      limit: pagination?.limit || 100,
+      search,
+      status: filters?.status || 'all',
+      leadType: filters?.leadType || 'all',
+      sortBy: filters?.sortBy || 'id',
+      sortOrder: filters?.sortOrder || 'desc'
+    });
+  };
+
+  const handleStatusChange = (status: string) => {
+    refetchLeads({
+      page: 1, // Reset to first page when filtering
+      limit: pagination?.limit || 100,
+      search: filters?.search || '',
+      status,
+      leadType: filters?.leadType || 'all',
+      sortBy: filters?.sortBy || 'id',
+      sortOrder: filters?.sortOrder || 'desc'
+    });
+  };
+
+  const handleLeadTypeChange = (leadType: string) => {
+    refetchLeads({
+      page: 1, // Reset to first page when filtering
+      limit: pagination?.limit || 100,
+      search: filters?.search || '',
+      status: filters?.status || 'all',
+      leadType,
+      owner: filters?.owner || 'all',
+      sortBy: filters?.sortBy || 'id',
+      sortOrder: filters?.sortOrder || 'desc'
+    });
+  };
+
+  const handleOwnerChange = (owner: string) => {
+    refetchLeads({
+      page: 1, // Reset to first page when filtering
+      limit: pagination?.limit || 100,
+      search: filters?.search || '',
+      status: filters?.status || 'all',
+      leadType: filters?.leadType || 'all',
+      owner,
+      sortBy: filters?.sortBy || 'id',
+      sortOrder: filters?.sortOrder || 'desc'
+    });
+  };
+
+  const handleSortByChange = (sortBy: string) => {
+    refetchLeads({
+      page: 1, // Reset to first page when sorting
+      limit: pagination?.limit || 100,
+      search: filters?.search || '',
+      status: filters?.status || 'all',
+      leadType: filters?.leadType || 'all',
+      sortBy,
+      sortOrder: filters?.sortOrder || 'desc'
+    });
+  };
+
+  const handleSortOrderChange = (sortOrder: string) => {
+    refetchLeads({
+      page: 1, // Reset to first page when sorting
+      limit: pagination?.limit || 100,
+      search: filters?.search || '',
+      status: filters?.status || 'all',
+      leadType: filters?.leadType || 'all',
+      sortBy: filters?.sortBy || 'id',
+      sortOrder
+    });
+  };
+
+  const handleClearFilters = () => {
+    refetchLeads({
+      page: 1,
+      limit: pagination?.limit || 100,
+      search: '',
+      status: 'all',
+      leadType: 'all',
+      owner: 'all',
+      sortBy: 'id',
+      sortOrder: 'desc'
+    });
   };
 
   // Use fetched analytics or calculate from leads
@@ -519,7 +553,7 @@ const AppContent = () => {
 
   const finalAnalytics = analytics || calculatedAnalytics;
 
-  if (isLoading || isLoadingData) {
+  if (isLoading ) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -605,9 +639,12 @@ const AppContent = () => {
           {userRole === "admin" && (
             <AdminDashboard
               leads={leads}
+              pagination={pagination}
+              filters={filters}
               analytics={finalAnalytics}
               teamMembers={teamMembers}
               currentUserId={user.id}
+              isLoading={isLoadingLeads}
               onApproveLead={handleApproveLead}
               onRejectLead={handleRejectLead}
               onViewLead={handleViewLead}
@@ -619,6 +656,15 @@ const AppContent = () => {
               onUnassignLeads={handleUnassignLeads}
               onDeleteLead={handleDeleteLead}
               onRefreshLeads={handleRefreshLeads}
+              onPageChange={handlePageChange}
+              onLimitChange={handleLimitChange}
+              onSearchChange={handleSearchChange}
+              onStatusChange={handleStatusChange}
+              onOwnerChange={handleOwnerChange}
+              onLeadTypeChange={handleLeadTypeChange}
+              onSortByChange={handleSortByChange}
+              onSortOrderChange={handleSortOrderChange}
+              onClearFilters={handleClearFilters}
             />
           )}
 
@@ -626,8 +672,11 @@ const AppContent = () => {
             <>
               <TeamLeadDashboard
                 leads={leads.filter((l) => l.isApproved !== false)}
+                pagination={pagination}
+                filters={filters}
                 currentUser={{id: user.id, username: user.name, email: user.email}}
                 teamMembers={teamMembers}
+                isLoading={isLoadingLeads}
                 onAssignLeads={handleAssignLeads}
                 onUnassignLeads={handleUnassignLeads}
                 onViewLead={handleViewLead}
@@ -635,6 +684,15 @@ const AppContent = () => {
                 onUpdateLead={handleUpdateLead}
                 onSubmitCallReview={handleCallReview}
                 onRequestLead={() => setShowCreateModal(true)}
+                onPageChange={handlePageChange}
+                onLimitChange={handleLimitChange}
+                onSearchChange={handleSearchChange}
+                onStatusChange={handleStatusChange}
+                onOwnerChange={handleOwnerChange}
+                onLeadTypeChange={handleLeadTypeChange}
+                onSortByChange={handleSortByChange}
+                onSortOrderChange={handleSortOrderChange}
+                onClearFilters={handleClearFilters}
               />
             </>
           )}
@@ -642,7 +700,10 @@ const AppContent = () => {
           {userRole === "employee" && (
             <EmployeeDashboard
               leads={leads.filter((l) => l.isApproved !== false)}
+              pagination={pagination}
+              filters={filters}
               currentUser={{name: user.name, id: user.id, email: user.email}}
+              isLoading={isLoadingLeads}
               onRequestLead={() => setShowCreateModal(true)}
               onViewLead={handleViewLead}
               onEditLead={handleEditLead}
@@ -650,6 +711,14 @@ const AppContent = () => {
               onSubmitCallReview={handleCallReview}
               teamMembers={teamMembers}
               onAssignLeads={handleAssignLeads}
+              onPageChange={handlePageChange}
+              onLimitChange={handleLimitChange}
+              onSearchChange={handleSearchChange}
+              onStatusChange={handleStatusChange}
+              onLeadTypeChange={handleLeadTypeChange}
+              onSortByChange={handleSortByChange}
+              onSortOrderChange={handleSortOrderChange}
+              onClearFilters={handleClearFilters}
             />
           )}
 

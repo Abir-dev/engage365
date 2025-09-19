@@ -49,7 +49,8 @@ import UnassignLeadModal from "./UnassignLeadModal";
 import BulkStatusEditModal from "./BulkStatusEditModal";
 import StatusBadge, { LeadStatus, PrismaLeadStatus } from "./StatusBadge";
 import LeadTimeline from "./LeadTimeline";
-import { deleteLead, Lead } from "@/services/leadsService";
+import PaginationControls from "../common/PaginationControls";
+import { deleteLead, Lead, PaginationResponse } from "@/services/leadsService";
 import {
   CheckCircle,
   XCircle,
@@ -85,10 +86,13 @@ interface AnalyticsData {
 
 interface AdminDashboardProps {
   leads: Lead[];
+  pagination?: PaginationResponse['pagination'];
+  filters?: PaginationResponse['filters'];
   analytics: AnalyticsData;
   teamMembers: TeamMember[];
   currentUserId?: string;
   focusSection?: string;
+  isLoading?: boolean;
   onApproveLead?: (leadId: string) => void;
   onRejectLead?: (leadId: string) => void;
   onViewLead?: (lead: Lead) => void;
@@ -108,6 +112,15 @@ interface AdminDashboardProps {
   ) => Promise<void>;
   onDeleteLead?: (leadId: string) => void;
   onRefreshLeads?: () => Promise<void>;
+  onPageChange?: (page: number) => void;
+  onLimitChange?: (limit: number) => void;
+  onSearchChange?: (search: string) => void;
+  onStatusChange?: (status: string) => void;
+  onOwnerChange?: (owner: string) => void;
+  onLeadTypeChange?: (leadType: string) => void;
+  onSortByChange?: (sortBy: string) => void;
+  onSortOrderChange?: (sortOrder: string) => void;
+  onClearFilters?: () => void;
 }
 
 /**
@@ -155,9 +168,12 @@ interface AdminDashboardProps {
  */
 const AdminDashboard = ({
   leads,
+  pagination,
+  filters,
   analytics,
   teamMembers,
   currentUserId,
+  isLoading = false,
   onApproveLead,
   onRejectLead,
   onViewLead,
@@ -169,6 +185,15 @@ const AdminDashboard = ({
   onUnassignLeads,
   onDeleteLead,
   onRefreshLeads,
+  onPageChange,
+  onLimitChange,
+  onSearchChange,
+  onStatusChange,
+  onOwnerChange,
+  onLeadTypeChange,
+  onSortByChange,
+  onSortOrderChange,
+  onClearFilters,
   focusSection,
 }: AdminDashboardProps) => {
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
@@ -197,17 +222,7 @@ const AdminDashboard = ({
   const [openEmployeeModal, setOpenEmployeeModal] = useState(false);
   const [tabValue, setTabValue] = useState("overview");
   
-  // TODO: Pagination state management
-  // For now, we're limiting to first 1000 leads as requested
-  // Later, we can implement proper pagination with:
-  // - currentPage, totalPages, pageSize
-  // - loading states for page transitions
-  // - search/filter functionality
-  // - infinite scroll or virtual scrolling for better performance
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize] = useState(1000); // Fixed at 1000 for now as requested
-  const [isLoadingLeads, setIsLoadingLeads] = useState(false);
-  const [totalLeadsCount, setTotalLeadsCount] = useState(0); // TODO: Get from API response
+  // Pagination is now handled by parent component and passed as props
 
   // Admin can see all leads - no additional filtering needed
   const pendingLeads = leads.filter((lead) => lead.isApproved === false);
@@ -457,26 +472,7 @@ const AdminDashboard = ({
     setShowSelectMultipleModal(false);
   };
 
-  // TODO: Function to handle pagination changes
-  // This will be used when implementing proper pagination later
-  const handlePageChange = async (newPage: number) => {
-    setIsLoadingLeads(true);
-    try {
-      // TODO: Call onRefreshLeads with new page parameters
-      // For now, we'll just update the current page state
-      setCurrentPage(newPage);
-      // Later: await onRefreshLeads?.(newPage, pageSize);
-    } catch (error) {
-      console.error('Error changing page:', error);
-      toast({
-        title: "Error",
-        description: "Failed to load page. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setIsLoadingLeads(false);
-    }
-  };
+  // Pagination is now handled by parent component through props
 
   // Listen to global open-create-employee event
   useEffect(() => {
@@ -873,10 +869,10 @@ const AdminDashboard = ({
                 teamMembers={teamMembers}
               />
               
-              {/* TODO: Pagination info for unassigned leads */}
+              {/* Unassigned leads info */}
               <div className="mt-4 pt-4 border-t border-border">
                 <div className="text-sm text-muted-foreground">
-                  Showing {unassignedLeads.length} unassigned leads (from first 1000 total leads)
+                  Showing {unassignedLeads.length} unassigned leads
                 </div>
               </div>
             </CardContent>
@@ -890,14 +886,16 @@ const AdminDashboard = ({
                 <div>
                   <CardTitle className="text-lg font-semibold flex items-center">
                     <Users className="h-5 w-5 mr-2 text-primary" />
-                    All Leads ({leads.length})
-                    {/* TODO: Show loading indicator when fetching new pages */}
-                    {isLoadingLeads && (
+                    All Leads {pagination ? `(${pagination.totalCount})` : `(${leads.length})`}
+                    {isLoading && (
                       <div className="ml-2 h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
                     )}
                   </CardTitle>
                   <p className="text-muted-foreground text-sm mt-1">
-                    Manage and assign leads to team members (showing first 1000 leads)
+                    Manage and assign leads to team members
+                    {pagination && (
+                      <span> - Page {pagination.currentPage} of {pagination.totalPages}</span>
+                    )}
                   </p>
                 </div>
                 {!selectedLeads.length && (
@@ -969,6 +967,7 @@ const AdminDashboard = ({
               </div>
             </CardHeader>
             <CardContent>
+
               <LeadTable
                 leads={leads}
                 onViewDetails={handleViewLead}
@@ -979,45 +978,38 @@ const AdminDashboard = ({
                 selectedLeads={selectedLeads}
                 onSelectMultiple={setSelectedLeads}
                 teamMembers={teamMembers}
+                useServerSideFiltering={true}
+                searchTerm={filters?.search || ""}
+                statusFilter={filters?.status || "all"}
+                ownerFilter={filters?.owner || "all"}
+                leadTypeFilter={filters?.leadType || "all"}
+                sortBy={filters?.sortBy || "id"}
+                sortOrder={filters?.sortOrder || "desc"}
+                onSearchChange={onSearchChange}
+                onStatusChange={onStatusChange}
+                onOwnerChange={onOwnerChange}
+                onLeadTypeChange={onLeadTypeChange}
+                onSortByChange={onSortByChange}
+                onSortOrderChange={onSortOrderChange}
+                onClearFilters={onClearFilters}
               />
               
-              {/* TODO: Pagination Controls */}
-              {/* For now, we're showing a simple info message about the 1000 lead limit */}
-              {/* Later, we can implement proper pagination controls with: */}
-              {/* - Previous/Next buttons */}
-              {/* - Page number indicators */}
-              {/* - Page size selector */}
-              {/* - Jump to page functionality */}
-              <div className="mt-4 pt-4 border-t border-border">
-                <div className="flex items-center justify-between text-sm text-muted-foreground">
-                  <div>
-                    Showing {leads.length} leads (limited to first 1000 for performance)
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    {/* TODO: Add proper pagination controls here */}
-                    <span>Page 1 of 1</span>
-                    {/* Example of what proper pagination would look like:
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      disabled={currentPage === 1}
-                      onClick={() => setCurrentPage(currentPage - 1)}
-                    >
-                      Previous
-                    </Button>
-                    <span>Page {currentPage} of {Math.ceil(totalLeadsCount / pageSize)}</span>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      disabled={currentPage >= Math.ceil(totalLeadsCount / pageSize)}
-                      onClick={() => setCurrentPage(currentPage + 1)}
-                    >
-                      Next
-                    </Button>
-                    */}
-                  </div>
-                </div>
-              </div>
+              {/* Pagination Controls */}
+              {pagination && (
+                <PaginationControls
+                  currentPage={pagination.currentPage}
+                  totalPages={pagination.totalPages}
+                  totalCount={pagination.totalCount}
+                  limit={pagination.limit}
+                  hasNextPage={pagination.hasNextPage}
+                  hasPreviousPage={pagination.hasPreviousPage}
+                  onPageChange={onPageChange || (() => {})}
+                  onLimitChange={onLimitChange || (() => {})}
+                  limitOptions={[25, 50, 100, 200, 500, 1000]}
+                  showLimitSelector={true}
+                  showPageInfo={true}
+                />
+              )}
             </CardContent>
           </Card>
         </TabsContent>

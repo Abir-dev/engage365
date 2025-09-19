@@ -15,6 +15,7 @@ import UnassignLeadModal from "./UnassignLeadModal";
 import LeadTimeline from "./LeadTimeline";
 import { Lead } from "./LeadCard";
 import StatusBadge from "./StatusBadge";
+import PaginationControls from "../common/PaginationControls";
 import { Users, Target, Phone, UserCheck, Settings, Send, FileText, Image, ChevronDown, UserX } from "lucide-react";
 import RefreshButton from "../common/RefreshButton";
 import EmailLibrary from "./EmailLibrary";
@@ -35,8 +36,27 @@ import {
 
 interface TeamLeadDashboardProps {
   leads: Lead[];
+  pagination?: {
+    currentPage: number;
+    totalPages: number;
+    totalCount: number;
+    limit: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+    nextPage: number | null;
+    previousPage: number | null;
+  };
+  filters?: {
+    owner: string;
+    search: string;
+    status: string;
+    leadType: string;
+    sortBy: string;
+    sortOrder: string;
+  };
   currentUser: { id: string; username: string; email?: string };
   teamMembers: TeamMember[];
+  isLoading?: boolean;
   onAssignLeads?: (leadIds: string[], assigneeId: string, notes?: string) => Promise<void>;
   onUnassignLeads?: (leadIds: string[], unassigneeId: string, notes?: string) => Promise<void>;
   onViewLead?: (lead: Lead) => void;
@@ -44,19 +64,40 @@ interface TeamLeadDashboardProps {
   onUpdateLead?: (leadId: string, updatedData: Partial<Lead>) => Promise<void>;
   onSubmitCallReview?: (leadId: string, reviewData: { rating: number; comments: string }) => void;
   onRequestLead?: () => void;
+  onPageChange?: (page: number) => void;
+  onLimitChange?: (limit: number) => void;
+  onSearchChange?: (search: string) => void;
+  onStatusChange?: (status: string) => void;
+  onOwnerChange?: (owner: string) => void;
+  onLeadTypeChange?: (leadType: string) => void;
+  onSortByChange?: (sortBy: string) => void;
+  onSortOrderChange?: (sortOrder: string) => void;
+  onClearFilters?: () => void;
 }
 
 const TeamLeadDashboard = ({ 
   leads, 
+  pagination,
+  filters,
   currentUser, 
   teamMembers,
+  isLoading = false,
   onAssignLeads, 
   onUnassignLeads,
   onViewLead, 
   onEditLead,
   onUpdateLead,
   onSubmitCallReview,
-  onRequestLead
+  onRequestLead,
+  onPageChange,
+  onLimitChange,
+  onSearchChange,
+  onStatusChange,
+  onOwnerChange,
+  onLeadTypeChange,
+  onSortByChange,
+  onSortOrderChange,
+  onClearFilters
 }: TeamLeadDashboardProps) => {
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
   const [assigneeId, setAssigneeId] = useState<string>("");
@@ -348,9 +389,17 @@ const TeamLeadDashboard = ({
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle className="text-lg font-semibold">Team Leads</CardTitle>
+                  <CardTitle className="text-lg font-semibold">
+                    Team Leads {pagination ? `(${pagination.totalCount})` : `(${teamLeads.length})`}
+                    {isLoading && (
+                      <div className="ml-2 h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                    )}
+                  </CardTitle>
                   <p className="text-muted-foreground text-sm mt-1">
                     Manage and assign leads to team members
+                    {pagination && (
+                      <span> - Page {pagination.currentPage} of {pagination.totalPages}</span>
+                    )}
                   </p>
                 </div>
                 {selectedLeads.length > 0 && (
@@ -373,6 +422,7 @@ const TeamLeadDashboard = ({
               </div>
             </CardHeader>
             <CardContent>
+
               <LeadTable 
                 leads={teamLeads}
                 onViewDetails={handleViewLead}
@@ -382,7 +432,38 @@ const TeamLeadDashboard = ({
                 selectedLeads={selectedLeads}
                 onSelectMultiple={setSelectedLeads}
                 teamMembers={teamMembers}
+                useServerSideFiltering={true}
+                searchTerm={filters?.search || ""}
+                statusFilter={filters?.status || "all"}
+                ownerFilter={filters?.owner || "all"}
+                leadTypeFilter={filters?.leadType || "all"}
+                sortBy={filters?.sortBy || "id"}
+                sortOrder={filters?.sortOrder || "desc"}
+                onSearchChange={onSearchChange}
+                onStatusChange={onStatusChange}
+                onOwnerChange={onOwnerChange}
+                onLeadTypeChange={onLeadTypeChange}
+                onSortByChange={onSortByChange}
+                onSortOrderChange={onSortOrderChange}
+                onClearFilters={onClearFilters}
               />
+              
+              {/* Pagination Controls */}
+              {pagination && (
+                <PaginationControls
+                  currentPage={pagination.currentPage}
+                  totalPages={pagination.totalPages}
+                  totalCount={pagination.totalCount}
+                  limit={pagination.limit}
+                  hasNextPage={pagination.hasNextPage}
+                  hasPreviousPage={pagination.hasPreviousPage}
+                  onPageChange={onPageChange || (() => {})}
+                  onLimitChange={onLimitChange || (() => {})}
+                  limitOptions={[25, 50, 100, 200, 500, 1000]}
+                  showLimitSelector={true}
+                  showPageInfo={true}
+                />
+              )}
             </CardContent>
           </Card>
         </TabsContent>
