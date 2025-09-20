@@ -70,7 +70,9 @@ import RefreshButton from "@/components/common/RefreshButton";
 import ExtractFromSheetModal from "./ExtractFromSheetModal";
 import EmailLibrary from "./EmailLibrary";
 import ImagesDocuments from "./ImagesDocuments";
-import { FileSpreadsheet, FileText, Image, UserX } from "lucide-react";
+import LeadMappingModal from "./LeadMappingModal";
+import LeadControlSystem from "./LeadControlSystem";
+import { FileSpreadsheet, FileText, Image, UserX, MapPin, Settings as SettingsIcon } from "lucide-react";
 
 // Define AnalyticsData type
 interface AnalyticsData {
@@ -221,6 +223,8 @@ const AdminDashboard = ({
   const [selectSource, setSelectSource] = useState<"unassigned" | "all">("all");
   const [openEmployeeModal, setOpenEmployeeModal] = useState(false);
   const [tabValue, setTabValue] = useState("overview");
+  const [showLeadMappingModal, setShowLeadMappingModal] = useState(false);
+  const [showLeadControlSystem, setShowLeadControlSystem] = useState(false);
   
   // Pagination is now handled by parent component and passed as props
 
@@ -472,6 +476,79 @@ const AdminDashboard = ({
     setShowSelectMultipleModal(false);
   };
 
+  // Lead reassignment handlers
+  const handleReassignLead = async (leadId: string, fromUserId: string, toUserId: string) => {
+    setIsSubmitting(true);
+    try {
+      await onAssignLeads?.([leadId], toUserId, `Reassigned from ${fromUserId}`);
+      console.log('Lead reassigned successfully');
+    } catch (error) {
+      console.error('Error reassigning lead:', error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleBulkReassignLeads = async (leadIds: string[], fromUserId: string, toUserId: string) => {
+    setIsSubmitting(true);
+    try {
+      await onAssignLeads?.(leadIds, toUserId, `Bulk reassigned from ${fromUserId}`);
+      console.log('Leads reassigned successfully');
+    } catch (error) {
+      console.error('Error bulk reassigning leads:', error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleAutoBalance = async () => {
+    setIsSubmitting(true);
+    try {
+      // Calculate optimal distribution
+      const totalAssignedLeads = leads.filter(lead => {
+        const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
+        return ownerId && teamMembers.some(member => member.id === ownerId);
+      });
+      
+      const averageLeadsPerMember = Math.floor(totalAssignedLeads.length / teamMembers.length);
+      
+      // Find overloaded and underutilized members
+      const memberLoadMap = new Map();
+      teamMembers.forEach(member => {
+        const memberLeads = leads.filter(lead => {
+          const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
+          return ownerId === member.id;
+        });
+        memberLoadMap.set(member.id, { member, leads: memberLeads });
+      });
+
+      // Redistribute leads
+      for (const [memberId, data] of memberLoadMap) {
+        if (data.leads.length > averageLeadsPerMember + 5) {
+          // Find underutilized member
+          const underutilized = Array.from(memberLoadMap.values()).find(
+            (otherData) => otherData.leads.length < averageLeadsPerMember - 2
+          );
+          
+          if (underutilized) {
+            const leadsToMove = data.leads.slice(0, Math.floor((data.leads.length - averageLeadsPerMember) / 2));
+            const leadIds = leadsToMove.map(lead => lead.id);
+            
+            if (leadIds.length > 0) {
+              await onAssignLeads?.(leadIds, underutilized.member.id, 'Auto-balanced for optimal workload distribution');
+            }
+          }
+        }
+      }
+      
+      console.log('Auto-balance completed successfully');
+    } catch (error) {
+      console.error('Error during auto-balance:', error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   // Pagination is now handled by parent component through props
 
   // Listen to global open-create-employee event
@@ -612,6 +689,33 @@ const AdminDashboard = ({
             </DropdownMenuContent>
           </DropdownMenu>
           
+          {/* Lead Mapping Dropdown Menu */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button className="gradient-primary text-white">
+                <MapPin className="h-4 w-4 mr-2" />
+                Lead Mapping
+                <ChevronDown className="h-4 w-4 ml-2" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem 
+                onClick={() => setShowLeadMappingModal(true)}
+                className="cursor-pointer"
+              >
+                <MapPin className="h-4 w-4 mr-2" />
+                Assignment Overview
+              </DropdownMenuItem>
+              <DropdownMenuItem 
+                onClick={() => setShowLeadControlSystem(true)}
+                className="cursor-pointer"
+              >
+                <SettingsIcon className="h-4 w-4 mr-2" />
+                Control System
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           <CreateEmployeeModal onCreateEmployee={onCreateEmployee} trigger={
             <Button className="gradient-primary text-white">
               <UserPlus className="h-4 w-4 mr-2" />
@@ -1228,6 +1332,31 @@ const AdminDashboard = ({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Lead Mapping Modal */}
+      <LeadMappingModal
+        leads={leads}
+        teamMembers={teamMembers}
+        isOpen={showLeadMappingModal}
+        onClose={() => setShowLeadMappingModal(false)}
+        onReassignLead={handleReassignLead}
+        onBulkReassign={handleBulkReassignLeads}
+        userRole="admin"
+        isLoading={isSubmitting}
+      />
+
+      {/* Lead Control System Modal */}
+      <LeadControlSystem
+        leads={leads}
+        teamMembers={teamMembers}
+        isOpen={showLeadControlSystem}
+        onClose={() => setShowLeadControlSystem(false)}
+        onReassignLead={handleReassignLead}
+        onBulkReassign={handleBulkReassignLeads}
+        onAutoBalance={handleAutoBalance}
+        userRole="admin"
+        currentUserId={currentUserId}
+      />
     </div>
   );
 };

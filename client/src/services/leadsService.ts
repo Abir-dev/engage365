@@ -566,6 +566,209 @@ export const deleteLead = async (leadId: string, userId: string): Promise<void> 
   }
 };
 
+// Get detailed team member assignments with lead data
+export const fetchTeamMemberAssignments = async (): Promise<Array<{
+  id: string;
+  name: string;
+  username: string;
+  email: string;
+  role: string;
+  leads: Lead[];
+  leadCount: number;
+  activeLeadCount: number;
+  totalValue: number;
+  conversionRate: number;
+  lastActivity: string;
+}>> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/users/team-members`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch team member assignments: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data.teamMembers || data;
+  } catch (error) {
+    console.error('Error fetching team member assignments:', error);
+    throw error;
+  }
+};
+
+// Get workload analytics for all team members
+export const fetchWorkloadAnalytics = async (): Promise<{
+  teamStats: {
+    totalMembers: number;
+    totalLeads: number;
+    averageLeadsPerMember: number;
+    overloadedMembers: number;
+    underutilizedMembers: number;
+  };
+  memberMetrics: Array<{
+    memberId: string;
+    name: string;
+    totalLeads: number;
+    activeLeads: number;
+    overdueTasks: number;
+    conversionRate: number;
+    avgResponseTime: number;
+    workloadScore: number;
+    capacity: number;
+    efficiency: number;
+  }>;
+  recommendations: Array<{
+    type: 'reassign' | 'balance' | 'urgent';
+    priority: 'high' | 'medium' | 'low';
+    description: string;
+    suggestion: string;
+  }>;
+}> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/leads/analytics/workload`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch workload analytics: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error('Error fetching workload analytics:', error);
+    throw error;
+  }
+};
+
+// Bulk reassign leads with automated balancing
+export const autoBalanceLeads = async (settings?: {
+  maxLeadsPerMember?: number;
+  balanceMode?: 'even' | 'capacity' | 'performance';
+  respectTeamLead?: boolean;
+  prioritizeHighValue?: boolean;
+}): Promise<{
+  reassignments: Array<{
+    leadId: string;
+    fromUserId: string;
+    toUserId: string;
+    reason: string;
+  }>;
+  summary: {
+    totalReassigned: number;
+    membersBalanced: number;
+    avgImprovement: number;
+  };
+}> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/leads/auto-balance`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+      body: JSON.stringify(settings || {}),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to auto-balance leads: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error('Error auto-balancing leads:', error);
+    throw error;
+  }
+};
+
+// Get lead assignment history and audit trail
+export const fetchAssignmentHistory = async (leadId?: string, userId?: string): Promise<Array<{
+  id: string;
+  leadId: string;
+  fromUserId: string | null;
+  toUserId: string;
+  assignedAt: string;
+  assignedBy: string;
+  reason: string;
+  lead: {
+    customerName: string;
+    status: string;
+  };
+  fromUser: {
+    name: string;
+    email: string;
+  } | null;
+  toUser: {
+    name: string;
+    email: string;
+  };
+  assignedByUser: {
+    name: string;
+    email: string;
+  };
+}>> => {
+  try {
+    let url = `${API_BASE_URL}/leads/assignment-history`;
+    const params = new URLSearchParams();
+    
+    if (leadId) params.append('leadId', leadId);
+    if (userId) params.append('userId', userId);
+    
+    if (params.toString()) {
+      url += `?${params.toString()}`;
+    }
+
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch assignment history: ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    return data.history || data;
+  } catch (error) {
+    console.error('Error fetching assignment history:', error);
+    throw error;
+  }
+};
+
+// Export lead assignment data
+export const exportLeadAssignments = async (format: 'csv' | 'xlsx' | 'json' = 'csv'): Promise<Blob> => {
+  try {
+    const response = await fetch(`${API_BASE_URL}/leads/export/assignments?format=${format}`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to export assignments: ${response.statusText}`);
+    }
+
+    return await response.blob();
+  } catch (error) {
+    console.error('Error exporting lead assignments:', error);
+    throw error;
+  }
+};
+
 // Set up real-time updates using polling (can be replaced with WebSocket later)
 export const useRealtimeLeads = (
   userId: string, 
