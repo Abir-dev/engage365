@@ -15,13 +15,11 @@ router.get('/', async (req, res) => {
         username: true,
         email: true,
         role: true,
-        Leads: {
+        _count: {
           select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            status: true,
-            isApproved: true
+            accessibleLeads: true,
+            ownedLeads: true,
+            Leads: true
           }
         }
       },
@@ -30,7 +28,17 @@ router.get('/', async (req, res) => {
       }
     });
 
-    res.json(users);
+    const result = users.map(u => ({
+      id: u.id,
+      username: u.username,
+      email: u.email,
+      role: u.role,
+      accessibleLeadCount: (u as any)._count?.accessibleLeads || 0,
+      ownedLeadCount: (u as any)._count?.ownedLeads || 0,
+      createdLeadCount: (u as any)._count?.Leads || 0,
+    }));
+
+    res.json(result);
   } catch (error) {
     logger.error("Error in getUsers controller:", error);
     res.status(500).json({ error: "Failed to get users" });
@@ -42,55 +50,173 @@ router.get('/:id', async (req, res) => {
   try {
     const { id } = req.params;
 
-    const user = await prisma.user.findUnique({
+    // Pagination params for owned and accessible leads
+    const pageOwned = parseInt((req.query.pageOwned as string) || '1');
+    const limitOwned = parseInt((req.query.limitOwned as string) || '100');
+    const pageAccessible = parseInt((req.query.pageAccessible as string) || '1');
+    const limitAccessible = parseInt((req.query.limitAccessible as string) || '100');
+
+    const skipOwned = (pageOwned - 1) * limitOwned;
+    const skipAccessible = (pageAccessible - 1) * limitAccessible;
+
+    // Base user details
+    const baseUser = await prisma.user.findUnique({
       where: { id },
       select: {
         id: true,
         username: true,
         email: true,
         role: true,
-        Leads: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            company: true,
-            status: true,
-            isApproved: true
-          },
-          orderBy: {
-            id: 'desc'
-          }
-        },
-        Notes: {
-          select: {
-            id: true,
-            content: true,
-            leadId: true,
-            lead: {
-              select: {
-                firstName: true,
-                lastName: true,
-                company: true
-              }
-            }
-          },
-          orderBy: {
-            id: 'desc'
-          }
-        }
       }
     });
 
-    if (!user) {
+    if (!baseUser) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    res.json(user);
+    // Owned leads - full lead data
+    const ownedWhere: any = { ownerId: id };
+    const ownedTotalCount = await prisma.leads.count({ where: ownedWhere });
+    const ownedLeads = await prisma.leads.findMany({
+      where: ownedWhere,
+      include: {
+        createdBy: { select: { id: true, username: true, email: true, role: true } },
+        owner: { select: { id: true, username: true, email: true, role: true } },
+        modifiedUser: { select: { id: true, username: true, email: true, role: true } },
+        accessibleBy: { select: { id: true, username: true, email: true, role: true } },
+        Notes: {
+          include: {
+            createdBy: { select: { id: true, username: true } }
+          }
+        },
+        CallReview: {
+          include: {
+            sumbittedBy: { select: { id: true, username: true } },
+            reviewedBy: { select: { id: true, username: true } }
+          }
+        }
+      },
+      orderBy: { updatedAt: 'desc' },
+      skip: skipOwned,
+      take: limitOwned,
+    });
+
+    const ownedPagination = {
+      currentPage: pageOwned,
+      totalPages: Math.ceil(ownedTotalCount / limitOwned),
+      totalCount: ownedTotalCount,
+      limit: limitOwned,
+      hasNextPage: pageOwned * limitOwned < ownedTotalCount,
+      hasPreviousPage: pageOwned > 1,
+    };
+
+    // Accessible leads - full lead data
+    const accessibleWhere: any = {
+      accessibleBy: {
+        some: { id }
+      }
+    };
+    const accessibleTotalCount = await prisma.leads.count({ where: accessibleWhere });
+    const accessibleLeads = await prisma.leads.findMany({
+      where: accessibleWhere,
+      include: {
+        createdBy: { select: { id: true, username: true, email: true, role: true } },
+        owner: { select: { id: true, username: true, email: true, role: true } },
+        modifiedUser: { select: { id: true, username: true, email: true, role: true } },
+        accessibleBy: { select: { id: true, username: true, email: true, role: true } },
+        Notes: {
+          include: {
+            createdBy: { select: { id: true, username: true } }
+          }
+        },
+        CallReview: {
+          include: {
+            sumbittedBy: { select: { id: true, username: true } },
+            reviewedBy: { select: { id: true, username: true } }
+          }
+        }
+      },
+      orderBy: { updatedAt: 'desc' },
+      skip: skipAccessible,
+      take: limitAccessible,
+    });
+
+    const accessiblePagination = {
+      currentPage: pageAccessible,
+      totalPages: Math.ceil(accessibleTotalCount / limitAccessible),
+      totalCount: accessibleTotalCount,
+      limit: limitAccessible,
+      hasNextPage: pageAccessible * limitAccessible < accessibleTotalCount,
+      hasPreviousPage: pageAccessible > 1,
+    };
+
+    // Call reviews (keep lightweight and ordered)
+    const submittedReviews = await prisma.callReview.findMany({
+      where: { sumbittedById: id },
+      select: { id: true, callDate: true, rating: true, leadId: true },
+      orderBy: { callDate: 'desc' }
+    });
+    const reviewedReviews = await prisma.callReview.findMany({
+      where: { reviewedById: id },
+      select: { id: true, callDate: true, rating: true, leadId: true },
+      orderBy: { callDate: 'desc' }
+    });
+
+    // Notes (keep as before)
+    const notes = await prisma.notes.findMany({
+      where: { createdById: id },
+      select: {
+        id: true,
+        content: true,
+        leadId: true,
+        lead: { select: { firstName: true, lastName: true, company: true } }
+      },
+      orderBy: { id: 'desc' }
+    });
+
+    res.json({
+      ...baseUser,
+      ownedLeads,
+      ownedPagination,
+      accessibleLeads,
+      accessiblePagination,
+      SubmittedBy: submittedReviews,
+      ReviewedBy: reviewedReviews,
+      Notes: notes,
+    });
   } catch (error) {
     logger.error("Error in getUser controller:", error);
     res.status(500).json({ error: "Failed to get user" });
+  }
+});
+
+// PUT /api/users/:id/password - Update a user's password (admin action)
+router.put('/:id/password', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { password } = req.body as { password?: string };
+
+    if (!password || typeof password !== 'string' || password.length < 6) {
+      return res.status(400).json({ error: 'A valid password (min 6 chars) is required' });
+    }
+
+    const existingUser = await prisma.user.findUnique({ where: { id } });
+    if (!existingUser) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+
+    await prisma.user.update({
+      where: { id },
+      data: { password: hashedPassword }
+    });
+
+    res.status(204).send();
+  } catch (error) {
+    logger.error('Error in changePassword controller:', error);
+    res.status(500).json({ error: 'Failed to change password' });
   }
 });
 

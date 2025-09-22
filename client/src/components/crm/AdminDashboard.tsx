@@ -73,6 +73,7 @@ import ImagesDocuments from "./ImagesDocuments";
 import LeadMappingModal from "./LeadMappingModal";
 import LeadControlSystem from "./LeadControlSystem";
 import { FileSpreadsheet, FileText, Image, UserX, MapPin, Settings as SettingsIcon } from "lucide-react";
+import EmployeesTab from "./EmployeesTab";
 
 // Define AnalyticsData type
 interface AnalyticsData {
@@ -743,7 +744,7 @@ const AdminDashboard = ({
 
       {/* Main Content Tabs */}
       <Tabs value={tabValue} onValueChange={setTabValue} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="pending" className="relative">
             Pending Approval
@@ -762,6 +763,7 @@ const AdminDashboard = ({
             )}
           </TabsTrigger>
           <TabsTrigger value="all-leads">All Leads</TabsTrigger>
+          <TabsTrigger value="employees">Employees</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
@@ -1118,6 +1120,13 @@ const AdminDashboard = ({
           </Card>
         </TabsContent>
       </Tabs>
+      
+      {/* Employees Tab Content */}
+      {tabValue === 'employees' && (
+        <div className="space-y-6">
+          <EmployeesTab onUnassignLeads={onUnassignLeads} teamMembers={teamMembers as any} />
+        </div>
+      )}
 
       {/* Modals */}
       <AdminCreateLeadModal
