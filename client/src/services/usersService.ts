@@ -4,7 +4,7 @@ export interface BasicUser {
   id: string;
   username: string;
   email: string;
-  role: 'ADMIN' | 'SUB_ADMIN' | 'TEAM_LEAD' | 'EMPLOYEE';
+  role: 'ADMIN' | 'TEAM_LEAD' | 'EMPLOYEE';
   accessibleLeadCount?: number;
   ownedLeadCount?: number;
   createdLeadCount?: number;
@@ -57,6 +57,10 @@ export async function changeUserPassword(userId: string, newPassword: string): P
       throw err;
     }
   }
+}
+
+export async function updateUser(userId: string, payload: { username?: string; email?: string; role?: string; password?: string }): Promise<void> {
+  await axios.put(`${API_URL}/users/${userId}`, payload);
 }
 
 

@@ -8,6 +8,8 @@ import { Separator } from "@/components/ui/separator";
 import { fetchUsers, fetchUserById, changeUserPassword, BasicUser, UserDetail } from "@/services/usersService";
 import { toast } from "@/hooks/use-toast";
 import LeadTable from "./LeadTable";
+import EditEmployeeModal from "./EditEmployeeModal";
+import { updateUser } from "@/services/usersService";
 import UnassignLeadModal from "./UnassignLeadModal";
 
 type EmployeesTabProps = {
@@ -28,6 +30,7 @@ const EmployeesTab = ({ onUnassignLeads, teamMembers = [] }: EmployeesTabProps) 
   const [password, setPassword] = useState("");
   const [showUnassignModal, setShowUnassignModal] = useState(false);
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
+  const [openEdit, setOpenEdit] = useState(false);
 
   useEffect(() => {
     fetchUsers()
@@ -107,6 +110,7 @@ const EmployeesTab = ({ onUnassignLeads, teamMembers = [] }: EmployeesTabProps) 
             <CardTitle className="flex items-center justify-between">
               <span>User details</span>
               <div className="flex items-center gap-2">
+                <Button variant="default" onClick={() => setOpenEdit(true)}>Edit Employee</Button>
                 <Button variant="outline" onClick={() => setSelectedUserId(null)}>Back to employees</Button>
               </div>
             </CardTitle>
@@ -189,6 +193,19 @@ const EmployeesTab = ({ onUnassignLeads, teamMembers = [] }: EmployeesTabProps) 
           setSelectedLeadIds([]);
           setShowUnassignModal(false);
           toast({ title: "Leads unassigned" });
+        }}
+      />
+
+      <EditEmployeeModal
+        open={openEdit}
+        onOpenChange={setOpenEdit}
+        employee={selectedUser ? { id: selectedUser.id, username: selectedUser.username, email: selectedUser.email, role: selectedUser.role } : null}
+        onSave={async (payload) => {
+          if (!selectedUser) return;
+          await updateUser(selectedUser.id, payload);
+          // refresh details
+          const refreshed = await fetchUserById(selectedUser.id, { pageOwned, limitOwned: 25, pageAccessible, limitAccessible: 25 });
+          setSelectedUser(refreshed);
         }}
       />
     </div>
