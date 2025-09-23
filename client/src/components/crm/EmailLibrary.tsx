@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Lead } from "@/services/leadsService";
-import { Mail, Search, Send, User, Calendar, FileText } from "lucide-react";
+import { Mail, Search, Send, User, Calendar, FileText, Plus, Save, Trash2 } from "lucide-react";
 
 interface EmailLibraryProps {
   leads: Lead[];
@@ -29,13 +29,47 @@ interface EmailLibraryProps {
   currentUser?: { id: string; name: string; email?: string };
 }
 
+type SavedTemplate = { id: string; name: string; content: string };
+
+const TEMPLATES_STORAGE_KEY = "email_templates";
+
 const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [emailSubject, setEmailSubject] = useState("");
   const [emailContent, setEmailContent] = useState("");
-  const [emailTemplate, setEmailTemplate] = useState("");
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("none");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [templates, setTemplates] = useState<SavedTemplate[]>([]);
+
+  // Admin-only: create template dialog state
+  const [isCreateTemplateOpen, setIsCreateTemplateOpen] = useState(false);
+  const [newTemplateName, setNewTemplateName] = useState("");
+  const [newTemplateContent, setNewTemplateContent] = useState("");
+
+  // Admin-only: manage templates dialog state
+  const [isManageTemplatesOpen, setIsManageTemplatesOpen] = useState(false);
+  const [manageSelectedId, setManageSelectedId] = useState<string>("none");
+  const [manageName, setManageName] = useState("");
+  const [manageContent, setManageContent] = useState("");
+
+  // Load templates from localStorage
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(TEMPLATES_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as SavedTemplate[];
+        setTemplates(Array.isArray(parsed) ? parsed : []);
+      }
+    } catch {
+      setTemplates([]);
+    }
+  }, []);
+
+  const persistTemplates = (list: SavedTemplate[]) => {
+    setTemplates(list);
+    localStorage.setItem(TEMPLATES_STORAGE_KEY, JSON.stringify(list));
+  };
 
   // Filter leads based on user role and email availability
   // This should match the filtering logic used in the respective dashboards
@@ -75,54 +109,93 @@ const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
     searchTerm
   });
 
-  const emailTemplates = [
-    { value: "welcome", label: "Welcome Email" },
-    { value: "follow_up", label: "Follow-up Email" },
-    { value: "meeting_reminder", label: "Meeting Reminder" },
-    { value: "proposal", label: "Proposal Email" },
-    { value: "custom", label: "Custom Email" }
-  ];
+  const selectedTemplate = useMemo(
+    () => templates.find(t => t.id === selectedTemplateId),
+    [templates, selectedTemplateId]
+  );
 
-  const getTemplateContent = (template: string) => {
-    const templates = {
-      welcome: `Dear ${selectedLead?.customerName || selectedLead?.name || 'Valued Customer'},
-
-Welcome to our services! We're excited to have you on board.
-
-Best regards,
-${currentUser?.name || 'Your Team'}`,
-      follow_up: `Dear ${selectedLead?.customerName || selectedLead?.name || 'Valued Customer'},
-
-I hope this email finds you well. I wanted to follow up on our recent conversation.
-
-Please let me know if you have any questions.
-
-Best regards,
-${currentUser?.name || 'Your Team'}`,
-      meeting_reminder: `Dear ${selectedLead?.customerName || selectedLead?.name || 'Valued Customer'},
-
-This is a friendly reminder about our upcoming meeting.
-
-Looking forward to speaking with you.
-
-Best regards,
-${currentUser?.name || 'Your Team'}`,
-      proposal: `Dear ${selectedLead?.customerName || selectedLead?.name || 'Valued Customer'},
-
-Please find attached our proposal for your consideration.
-
-I'm available to discuss any questions you may have.
-
-Best regards,
-${currentUser?.name || 'Your Team'}`
-    };
-    return templates[template as keyof typeof templates] || "";
+  const handleTemplateChange = (templateId: string) => {
+    setSelectedTemplateId(templateId);
+    if (templateId === "none") {
+      return; // do not modify content
+    }
+    const tmpl = templates.find(t => t.id === templateId);
+    if (tmpl) {
+      setEmailContent(tmpl.content);
+    }
   };
 
-  const handleTemplateChange = (template: string) => {
-    setEmailTemplate(template);
-    if (template !== "custom") {
-      setEmailContent(getTemplateContent(template));
+  const handleCreateTemplate = () => {
+    setIsCreateTemplateOpen(true);
+    setNewTemplateName("");
+    setNewTemplateContent("");
+  };
+
+  const handleSaveTemplate = () => {
+    if (!newTemplateName.trim() || !newTemplateContent.trim()) return;
+    const newTemplate: SavedTemplate = {
+      id: `${Date.now()}`,
+      name: newTemplateName.trim(),
+      content: newTemplateContent,
+    };
+    const updated = [...templates, newTemplate];
+    persistTemplates(updated);
+    setIsCreateTemplateOpen(false);
+    setSelectedTemplateId(newTemplate.id);
+    setEmailContent(newTemplate.content);
+  };
+
+  const openManageTemplates = () => {
+    setIsManageTemplatesOpen(true);
+    // preselect first template if exists
+    if (templates.length > 0) {
+      const first = templates[0];
+      setManageSelectedId(first.id);
+      setManageName(first.name);
+      setManageContent(first.content);
+    } else {
+      setManageSelectedId("none");
+      setManageName("");
+      setManageContent("");
+    }
+  };
+
+  const handleManageSelect = (templateId: string) => {
+    setManageSelectedId(templateId);
+    const tmpl = templates.find(t => t.id === templateId);
+    setManageName(tmpl?.name || "");
+    setManageContent(tmpl?.content || "");
+  };
+
+  const handleManageSave = () => {
+    if (manageSelectedId === "none") return;
+    const updated = templates.map(t =>
+      t.id === manageSelectedId ? { ...t, name: manageName.trim(), content: manageContent } : t
+    );
+    persistTemplates(updated);
+    // reflect in compose selection if same template is selected there
+    if (selectedTemplateId === manageSelectedId) {
+      setEmailContent(manageContent);
+    }
+  };
+
+  const handleManageDelete = () => {
+    if (manageSelectedId === "none") return;
+    const updated = templates.filter(t => t.id !== manageSelectedId);
+    persistTemplates(updated);
+    // reset manage fields
+    if (updated.length > 0) {
+      setManageSelectedId(updated[0].id);
+      setManageName(updated[0].name);
+      setManageContent(updated[0].content);
+    } else {
+      setManageSelectedId("none");
+      setManageName("");
+      setManageContent("");
+    }
+    // if currently selected in compose, reset selection
+    if (selectedTemplateId === manageSelectedId) {
+      setSelectedTemplateId("none");
     }
   };
 
@@ -194,6 +267,125 @@ ${currentUser?.name || 'Your Team'}`
         </Badge>
       </div>
 
+      {/* Admin-only: Create template */}
+      {userRole === "admin" && (
+        <div className="flex justify-end gap-2">
+          <Dialog open={isCreateTemplateOpen} onOpenChange={setIsCreateTemplateOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" variant="outline" onClick={handleCreateTemplate}>
+                <Plus className="h-4 w-4 mr-2" />
+                New Template
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl">
+              <DialogHeader>
+                <DialogTitle>Create Email Template</DialogTitle>
+                <DialogDescription>
+                  Create a reusable template. It will be available for all users.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium">Template Name</label>
+                  <Input
+                    value={newTemplateName}
+                    onChange={(e) => setNewTemplateName(e.target.value)}
+                    placeholder="e.g. Follow-up After Demo"
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Template Content</label>
+                  <Textarea
+                    value={newTemplateContent}
+                    onChange={(e) => setNewTemplateContent(e.target.value)}
+                    placeholder="Write your email content..."
+                    rows={8}
+                  />
+                </div>
+              </div>
+              <DialogFooter className="flex gap-2 justify-end">
+                <Button variant="outline" onClick={() => setIsCreateTemplateOpen(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleSaveTemplate} disabled={!newTemplateName || !newTemplateContent}>
+                  <Save className="h-4 w-4 mr-2" />
+                  Save Template
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={isManageTemplatesOpen} onOpenChange={setIsManageTemplatesOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" variant="outline" onClick={openManageTemplates} disabled={templates.length === 0}>
+                Manage Templates
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl">
+              <DialogHeader>
+                <DialogTitle>Manage Templates</DialogTitle>
+                <DialogDescription>
+                  Edit or delete existing templates.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium">Select Template</label>
+                  <Select value={manageSelectedId} onValueChange={handleManageSelect}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Choose a template" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {templates.map((template) => (
+                        <SelectItem key={template.id} value={template.id}>
+                          {template.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Template Name</label>
+                  <Input
+                    value={manageName}
+                    onChange={(e) => setManageName(e.target.value)}
+                    placeholder="Template name"
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Template Content</label>
+                  <Textarea
+                    value={manageContent}
+                    onChange={(e) => setManageContent(e.target.value)}
+                    placeholder="Template content..."
+                    rows={8}
+                  />
+                </div>
+              </div>
+              <DialogFooter className="flex gap-2 justify-between">
+                <Button
+                  variant="destructive"
+                  onClick={handleManageDelete}
+                  disabled={manageSelectedId === "none"}
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete
+                </Button>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={() => setIsManageTemplatesOpen(false)}>
+                    Close
+                  </Button>
+                  <Button onClick={handleManageSave} disabled={!manageName || !manageContent || manageSelectedId === "none"}>
+                    <Save className="h-4 w-4 mr-2" />
+                    Save Changes
+                  </Button>
+                </div>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
+      )}
+
       {/* Search */}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
@@ -238,14 +430,15 @@ ${currentUser?.name || 'Your Team'}`
                     <div className="space-y-4">
                       <div>
                         <label className="text-sm font-medium">Email Template</label>
-                        <Select value={emailTemplate} onValueChange={handleTemplateChange}>
+                        <Select value={selectedTemplateId} onValueChange={handleTemplateChange}>
                           <SelectTrigger>
-                            <SelectValue placeholder="Select a template" />
+                            <SelectValue placeholder="Select a template (optional)" />
                           </SelectTrigger>
                           <SelectContent>
-                            {emailTemplates.map((template) => (
-                              <SelectItem key={template.value} value={template.value}>
-                                {template.label}
+                            <SelectItem key="none" value="none">None</SelectItem>
+                            {templates.map((template) => (
+                              <SelectItem key={template.id} value={template.id}>
+                                {template.name}
                               </SelectItem>
                             ))}
                           </SelectContent>

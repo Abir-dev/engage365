@@ -112,14 +112,15 @@ const EmployeeDashboard = ({
   console.log("Debug - All leads:", leads);
   console.log("Debug - Current user:", currentUser);
 
-  // Employee can see leads they created OR leads assigned to them
-  const myLeads = leads.filter((lead) => {
-    // Filter by createdBy (leads they created) OR owner (leads assigned to them)
-    const createdById = lead.createdBy?.id;
-    const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
-    
-    return createdById === currentUser?.id || ownerId === currentUser?.id;
-  });
+  // When server-side pagination/filtering is provided, use leads as-is to keep counts in sync.
+  // Fallback to local ownership filtering only if pagination is absent.
+  const myLeads = pagination
+    ? leads
+    : leads.filter((lead) => {
+        const createdById = lead.createdBy?.id;
+        const ownerId = typeof lead.owner === 'object' ? lead.owner?.id : lead.owner;
+        return createdById === currentUser?.id || ownerId === currentUser?.id;
+      });
 
   console.log("Debug - My leads:", myLeads);
   
