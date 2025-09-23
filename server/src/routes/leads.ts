@@ -1182,7 +1182,7 @@ router.post('/assign', async (req, res) => {
           throw error; // Re-throw to rollback transaction
         }
       }
-    });
+    },{ timeout: 60000 }); // 60 seconds timeout for the transaction
 
     // Create assignment notes if provided
     if (notes && notes.trim()) {
