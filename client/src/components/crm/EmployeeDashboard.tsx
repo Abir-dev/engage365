@@ -373,10 +373,40 @@ const EmployeeDashboard = ({
                 onEdit={handleEditLead}
                 userRole="employee"
                 onSelectLead={setSelectedLeadForReview}
-                showBulkActions={true}
-                selectedLeads={selectedLeads}
-                onSelectMultiple={setSelectedLeads}
+              showBulkActions={true}
+              selectedLeads={selectedLeads}
+              onSelectMultiple={setSelectedLeads}
+              useServerSideFiltering={true}
+              searchTerm={filters?.search || ""}
+              statusFilter={filters?.status || "all"}
+              ownerFilter="all"
+              leadTypeFilter={filters?.leadType || "all"}
+              sortBy={filters?.sortBy || "id"}
+              sortOrder={filters?.sortOrder || "desc"}
+              onSearchChange={onSearchChange}
+              onStatusChange={onStatusChange}
+              onOwnerChange={() => {}}
+              onLeadTypeChange={onLeadTypeChange}
+              onSortByChange={onSortByChange}
+              onSortOrderChange={onSortOrderChange}
+              onClearFilters={onClearFilters}
               />
+            {/* Pagination Controls */}
+            {pagination && (
+              <PaginationControls
+                currentPage={pagination.currentPage}
+                totalPages={pagination.totalPages}
+                totalCount={pagination.totalCount}
+                limit={pagination.limit}
+                hasNextPage={pagination.hasNextPage}
+                hasPreviousPage={pagination.hasPreviousPage}
+                onPageChange={onPageChange || (() => {})}
+                onLimitChange={onLimitChange || (() => {})}
+                limitOptions={[25, 50, 100, 200, 500, 1000]}
+                showLimitSelector={true}
+                showPageInfo={true}
+              />
+            )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -402,7 +432,37 @@ const EmployeeDashboard = ({
                   userRole="employee"
                   onSelectLead={setSelectedLeadForReview}
                   selectedLead={selectedLeadForReview}
+                  useServerSideFiltering={true}
+                  searchTerm={filters?.search || ""}
+                  statusFilter={filters?.status || "all"}
+                  ownerFilter="all"
+                  leadTypeFilter={filters?.leadType || "all"}
+                  sortBy={filters?.sortBy || "id"}
+                  sortOrder={filters?.sortOrder || "desc"}
+                  onSearchChange={onSearchChange}
+                  onStatusChange={onStatusChange}
+                  onOwnerChange={() => {}}
+                  onLeadTypeChange={onLeadTypeChange}
+                  onSortByChange={onSortByChange}
+                  onSortOrderChange={onSortOrderChange}
+                  onClearFilters={onClearFilters}
                 />
+                {/* Pagination Controls */}
+                {pagination && (
+                  <PaginationControls
+                    currentPage={pagination.currentPage}
+                    totalPages={pagination.totalPages}
+                    totalCount={pagination.totalCount}
+                    limit={pagination.limit}
+                    hasNextPage={pagination.hasNextPage}
+                    hasPreviousPage={pagination.hasPreviousPage}
+                    onPageChange={onPageChange || (() => {})}
+                    onLimitChange={onLimitChange || (() => {})}
+                    limitOptions={[25, 50, 100, 200, 500, 1000]}
+                    showLimitSelector={true}
+                    showPageInfo={true}
+                  />
+                )}
               </CardContent>
             </Card>
 

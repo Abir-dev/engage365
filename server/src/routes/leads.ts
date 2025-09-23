@@ -1053,7 +1053,7 @@ router.patch('/:id/reject', async (req, res) => {
 });
 
 
-// POST /api/leads/assign - Assign leads to a user
+// POST /api/leads/assign - Assign leads to a user (batched + non-interactive transaction)
 router.post('/assign', async (req, res) => {
   try {
     const { leadIds, assigneeId, notes } = req.body;
@@ -1076,18 +1076,14 @@ router.post('/assign', async (req, res) => {
       return res.status(404).json({ error: 'Assignee not found' });
     }
 
-    // Verify all leads exist
-    const existingLeads = await prisma.leads.findMany({
-      where: {
-        id: { in: leadIds }
-      },
-      select: { id: true }
+    // Prefetch all target leads with current access list in one query
+    const leadsToAssign = await prisma.leads.findMany({
+      where: { id: { in: leadIds } },
+      include: { accessibleBy: { select: { id: true, role: true, username: true } } }
     });
 
-    logger.info(`Found ${existingLeads.length} leads out of ${leadIds.length} requested`);
-
-    if (existingLeads.length !== leadIds.length) {
-      const foundIds = existingLeads.map(lead => lead.id);
+    if (leadsToAssign.length !== leadIds.length) {
+      const foundIds = leadsToAssign.map(l => l.id);
       const missingIds = leadIds.filter(id => !foundIds.includes(id));
       logger.error(`Missing leads: ${missingIds.join(', ')}`);
       return res.status(404).json({ 
@@ -1096,204 +1092,111 @@ router.post('/assign', async (req, res) => {
       });
     }
 
-    // Update each lead to include the assignee in accessibleBy and set as owner
-    // Use a transaction to ensure all updates succeed or fail together
-    const assignmentResults: Array<{
-      leadId: string;
-      success: boolean;
-      message?: string;
-      error?: string;
-    }> = [];
-    
-    await prisma.$transaction(async (tx) => {
-      for (const leadId of leadIds) {
-        try {
-          logger.info(`Assigning lead ${leadId} to user ${assigneeId}`);
-          
-          // First, get the existing lead with all accessibleBy users and their roles
-          const existingLead = await tx.leads.findUnique({
-            where: { id: leadId },
-            include: {
-              accessibleBy: {
-                select: { id: true, username: true, role: true }
-              }
-            }
-          });
-
-          if (!existingLead) {
-            throw new Error(`Lead ${leadId} not found during assignment`);
-          }
-
-          // Find existing users with the same role as the assignee
-          const existingUsersWithSameRole = existingLead.accessibleBy.filter(user => user.role === assignee.role);
-          
-          // Prepare the disconnect operation for users with the same role
-          const disconnectOperations = existingUsersWithSameRole.map(user => ({ id: user.id }));
-          console.log("disconnectOperations", disconnectOperations, assignee.role);
-          logger.info("disconnectOperations: ", disconnectOperations, assignee.role);
-          
-          // Check if the assignee is already in accessibleBy
-          const isAlreadyAccessible = existingLead.accessibleBy.some(user => user.id === assigneeId);
-          
-          // if (isAlreadyAccessible) {
-          //   logger.info(`User ${assigneeId} already has access to lead ${leadId}, updating owner only`);
-          //   await tx.leads.update({
-          //     where: { id: leadId },
-          //     data: {
-          //       ownerId: assigneeId
-          //     }
-          //   });
-          // } else {
-            logger.info(`Adding user ${assigneeId} to accessibleBy for lead ${leadId} and removing existing ${assignee.role} users`);
-            
-            // First disconnect all users with the same role, then connect the new assignee
-            const disconnectUserIds = existingUsersWithSameRole.map(user => user.id);
-            console.log("Disconnecting users with IDs:", disconnectUserIds, "for role:", assignee.role);
-            logger.info("Disconnecting users with IDs:", disconnectUserIds, "for role:", assignee.role);
-            
-            // Remove existing users with the same role and add the new assignee
-            await tx.leads.update({
-              where: { id: leadId },
-              data: {
-                accessibleBy: {
-                  disconnect: disconnectUserIds.map(id => ({ id })),
-                  connect: { id: assigneeId }
-                },
-                ownerId: assigneeId
-              }
-            });
-          // }
-          
-          assignmentResults.push({
-            leadId,
-            success: true,
-            message: `Successfully assigned lead ${leadId} to user ${assigneeId} (${assignee.role})`
-          });
-          
-          logger.info(`Successfully assigned lead ${leadId} to user ${assigneeId} (${assignee.role})`);
-          
-        } catch (error: any) {
-          logger.error(`Failed to assign lead ${leadId} to user ${assigneeId}:`, error);
-          assignmentResults.push({
-            leadId,
-            success: false,
-            error: error.message || 'Unknown error occurred'
-          });
-          throw error; // Re-throw to rollback transaction
+    // Build batched update operations (disconnect same-role users, connect assignee, set owner)
+    const buildUpdateOp = (leadId: string, disconnectIds: string[]) =>
+      prisma.leads.update({
+        where: { id: leadId },
+        data: {
+          accessibleBy: {
+            disconnect: disconnectIds.map(id => ({ id })),
+            connect: { id: assigneeId }
+          },
+          ownerId: assigneeId
         }
+      });
+
+    // Chunk updates to keep each transaction small and fast
+    const chunkSize = 50;
+    const assignmentResults: Array<{ leadId: string; success: boolean; message?: string; error?: string; }> = [];
+
+    for (let i = 0; i < leadsToAssign.length; i += chunkSize) {
+      const chunk = leadsToAssign.slice(i, i + chunkSize);
+
+      const ops = chunk.map(lead => {
+        const disconnectIds = lead.accessibleBy
+          .filter(u => u.role === assignee.role)
+          .map(u => u.id);
+        return buildUpdateOp(lead.id, disconnectIds);
+      });
+
+      try {
+        await prisma.$transaction(ops);
+        chunk.forEach(lead => assignmentResults.push({
+          leadId: lead.id,
+          success: true,
+          message: `Assigned to ${assignee.username} (${assignee.role})`
+        }));
+      } catch (err: any) {
+        logger.error('Batch assignment failed:', err);
+        chunk.forEach(lead => assignmentResults.push({
+          leadId: lead.id,
+          success: false,
+          error: err?.message || 'Unknown error'
+        }));
+        // Continue to next chunks instead of failing all
       }
-    },{ timeout: 60000 }); // 60 seconds timeout for the transaction
-
-    // Create assignment notes if provided
-    if (notes && notes.trim()) {
-      const notePromises = leadIds.map(leadId =>
-        prisma.notes.create({
-          data: {
-            content: `Lead assigned to ${assignee.username}. ${notes}`,
-            leadId: leadId,
-            createdById: assigneeId
-          }
-        })
-      );
-
-      await Promise.all(notePromises);
     }
 
-    // Verify the assignment was successful
-    const updatedLeads = await prisma.leads.findMany({
-      where: {
-        id: { in: leadIds }
-      },
-      include: {
-        owner: {
-          select: {
-            id: true,
-            username: true,
-            email: true,
-            role: true
-          }
-        },
-        accessibleBy: {
-          select: { id: true, username: true, role: true }
+    // Notes (non-blocking)
+    if (notes && notes.trim()) {
+      const noteOps = leadIds.map(leadId => prisma.notes.create({
+        data: {
+          content: `Lead assigned to ${assignee.username}. ${notes}`,
+          leadId,
+          createdById: assigneeId
         }
+      }));
+      try { await prisma.$transaction(noteOps); } catch (e) {
+        logger.warn('Failed to create some assignment notes:', e);
+      }
+    }
+
+    // Fetch verification state
+    const updatedLeads = await prisma.leads.findMany({
+      where: { id: { in: leadIds } },
+      include: {
+        owner: { select: { id: true, username: true, email: true, role: true } },
+        accessibleBy: { select: { id: true, username: true, role: true } }
       }
     });
 
-    logger.info(`Assignment verification: ${updatedLeads.length} leads updated`);
-    updatedLeads.forEach(lead => {
-      const accessibleByInfo = lead.accessibleBy.map(u => `${u.username}(${u.role})`).join(', ');
-      logger.info(`Lead ${lead.id}: owner=${lead.owner?.username || 'None'} (${lead.ownerId}), accessibleBy=${accessibleByInfo}`);
-    });
+    const successful = assignmentResults.filter(r => r.success).length;
+    const failures = assignmentResults.filter(r => !r.success);
 
-    // Count successful assignments
-    const successfulAssignments = assignmentResults.filter(result => result.success).length;
-    const failedAssignments = assignmentResults.filter(result => !result.success);
-
-    res.json({ 
-      message: `Successfully assigned ${successfulAssignments} out of ${leadIds.length} lead(s) to ${assignee.username}`,
-      assignedLeads: leadIds,
-      assignee: {
-        id: assignee.id,
-        username: assignee.username
-      },
-      owner: {
-        id: assignee.id,
-        username: assignee.username
-      },
-      assignmentResults: assignmentResults,
-      summary: {
-        total: leadIds.length,
-        successful: successfulAssignments,
-        failed: failedAssignments.length,
-        failures: failedAssignments
-      },
+    res.json({
+      message: `Assigned ${successful}/${leadIds.length} lead(s) to ${assignee.username}`,
+      summary: { total: leadIds.length, successful, failed: failures.length, failures },
       verification: {
         totalUpdated: updatedLeads.length,
         leads: updatedLeads.map(lead => ({
           id: lead.id,
           ownerId: lead.ownerId,
-          owner: lead.owner ? {
-            id: lead.owner.id,
-            username: lead.owner.username,
-            email: lead.owner.email,
-            role: lead.owner.role
-          } : null,
+          owner: lead.owner ? { id: lead.owner.id, username: lead.owner.username, email: lead.owner.email, role: lead.owner.role } : null,
           accessibleBy: lead.accessibleBy.map(u => ({ username: u.username, role: u.role }))
         }))
       }
     });
 
   } catch (error: any) {
-    logger.error("Error in assignLeads controller:", error);
-    
-    // Provide more detailed error information
-    let errorMessage = "Failed to assign leads";
+    logger.error('Error in assignLeads controller:', error);
+    let errorMessage = 'Failed to assign leads';
     let statusCode = 500;
-    
-    if (error?.message) {
-      errorMessage = error.message;
-    }
-    
-    // Check for specific Prisma errors
+    if (error?.message) errorMessage = error.message;
     if (error?.code) {
       switch (error.code) {
         case 'P2002':
-          errorMessage = "Database constraint violation - user may already be assigned to some leads";
-          statusCode = 409;
-          break;
+          errorMessage = 'Database constraint violation - user may already be assigned to some leads';
+          statusCode = 409; break;
         case 'P2025':
-          errorMessage = "One or more leads not found";
-          statusCode = 404;
-          break;
+          errorMessage = 'One or more leads not found';
+          statusCode = 404; break;
         case 'P2003':
-          errorMessage = "Invalid user ID provided";
-          statusCode = 400;
-          break;
+          errorMessage = 'Invalid user ID provided';
+          statusCode = 400; break;
         default:
           errorMessage = `Database error: ${error.code}`;
       }
     }
-    
     res.status(statusCode).json({ 
       error: errorMessage,
       details: error?.message,
