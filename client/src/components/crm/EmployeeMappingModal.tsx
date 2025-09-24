@@ -78,64 +78,40 @@ const EmployeeMappingModal = ({ isOpen, onClose }: Props) => {
       const adminRect = adminEl.getBoundingClientRect();
       const contRect = container.getBoundingClientRect();
       const ax = adminRect.left + adminRect.width / 2 - contRect.left;
-      const ay = adminRect.top + adminRect.height - contRect.top + 8;
+      const ay = adminRect.bottom - contRect.top + 8;
 
       const links: Array<{ d: string; key: string }> = [];
 
-      // helper for bezier path
+      // helper for bezier path with improved curve calculation
       const curve = (x1: number, y1: number, x2: number, y2: number) => {
         const dx = Math.abs(x2 - x1);
+        const dy = Math.abs(y2 - y1);
+        const controlOffset = Math.max(40, Math.min(dx * 0.3, dy * 0.4));
+        
         const cx1 = x1;
-        const cy1 = y1 + Math.max(24, dx * 0.2);
+        const cy1 = y1 + controlOffset;
         const cx2 = x2;
-        const cy2 = y2 - Math.max(24, dx * 0.2);
+        const cy2 = y2 - controlOffset;
         return `M ${x1},${y1} C ${cx1},${cy1} ${cx2},${cy2} ${x2},${y2}`;
       };
 
-       // admin -> TL connections
-       container.querySelectorAll('[data-node-id^="tl-"]').forEach((el) => {
-         const tlEl = el as HTMLElement;
-         const r = tlEl.getBoundingClientRect();
-         const tx = r.left + r.width / 2 - contRect.left;
-         const ty = r.top - contRect.top - 8;
-         links.push({ d: curve(ax, ay, tx, ty), key: `admin-tl-${tx}-${ty}` });
-       });
+      // Only admin -> TL connections (no lines to employees)
+      container.querySelectorAll('[data-node-id^="tl-"]').forEach((el) => {
+        const tlEl = el as HTMLElement;
+        const r = tlEl.getBoundingClientRect();
+        const tx = r.left + r.width / 2 - contRect.left;
+        const ty = r.top - contRect.top - 8;
+        links.push({ d: curve(ax, ay, tx, ty), key: `admin-tl-${tx}-${ty}` });
+      });
 
-       // TL -> Employee connections (only for employees under that specific TL)
-       container.querySelectorAll('[data-node-id^="tl-"]').forEach((tlEl) => {
-         const tlRect = tlEl.getBoundingClientRect();
-         const tlx = tlRect.left + tlRect.width / 2 - contRect.left;
-         const tly = tlRect.bottom - contRect.top + 8;
-         
-         // Find employees directly under this TL
-         const tlId = tlEl.getAttribute('data-node-id')?.replace('tl-', '');
-         if (tlId) {
-           const tlContainer = tlEl.closest('.relative.group');
-           if (tlContainer) {
-             tlContainer.querySelectorAll('[data-node-id^="emp-"]').forEach((empEl) => {
-               const empRect = empEl.getBoundingClientRect();
-               const ex = empRect.left + empRect.width / 2 - contRect.left;
-               const ey = empRect.top - contRect.top - 8;
-               links.push({ d: curve(tlx, tly, ex, ey), key: `tl-emp-${tlId}-${ex}-${ey}` });
-             });
-           }
-         }
-       });
-
-       // Admin -> Direct Employee connections (only for direct admin employees)
-       const directEmpContainer = container.querySelector('[data-node-id="tl-admin"]');
-       if (directEmpContainer) {
-         const adminDirectRect = directEmpContainer.getBoundingClientRect();
-         const adx = adminDirectRect.left + adminDirectRect.width / 2 - contRect.left;
-         const ady = adminDirectRect.bottom - contRect.top + 8;
-         
-         directEmpContainer.querySelectorAll('[data-node-id^="emp-"]').forEach((empEl) => {
-           const empRect = empEl.getBoundingClientRect();
-           const ex = empRect.left + empRect.width / 2 - contRect.left;
-           const ey = empRect.top - contRect.top - 8;
-           links.push({ d: curve(adx, ady, ex, ey), key: `admin-direct-emp-${ex}-${ey}` });
-         });
-       }
+      // Admin -> Direct Employee connections (only for direct admin employees)
+      const directEmpContainer = container.querySelector('[data-node-id="tl-admin"]');
+      if (directEmpContainer) {
+        const adminDirectRect = directEmpContainer.getBoundingClientRect();
+        const adx = adminDirectRect.left + adminDirectRect.width / 2 - contRect.left;
+        const ady = adminDirectRect.top - contRect.top - 8;
+        links.push({ d: curve(ax, ay, adx, ady), key: `admin-direct-${adx}-${ady}` });
+      }
 
       newLinks[s.id] = links;
     });
@@ -232,27 +208,32 @@ const EmployeeMappingModal = ({ isOpen, onClose }: Props) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-5xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-7xl max-h-[90vh] overflow-y-auto w-[95vw] sm:w-full">
         <DialogHeader>
           <DialogTitle>Employee Role Mappings</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="flex gap-2 items-end">
-            <div className="flex-1">
+          <div className="flex flex-col sm:flex-row gap-2 items-end">
+            <div className="flex-1 min-w-0">
               <label className="text-sm">Admin</label>
-              <select className="w-full border rounded px-2 py-2" value={adminId} onChange={(e) => setAdminId(e.target.value)}>
+              <select className="w-full border rounded px-2 py-2 text-sm" value={adminId} onChange={(e) => setAdminId(e.target.value)}>
                 <option value="">Select admin...</option>
                 {admins.map((a: any) => (
                   <option key={a.id} value={a.id}>{a.username || a.name} ({a.email})</option>
                 ))}
               </select>
             </div>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <label className="text-sm">Set name</label>
-              <Input placeholder="e.g. Default Mapping" value={newSetName} onChange={(e) => setNewSetName(e.target.value)} />
+              <Input 
+                placeholder="e.g. Default Mapping" 
+                value={newSetName} 
+                onChange={(e) => setNewSetName(e.target.value)}
+                className="text-sm"
+              />
             </div>
-            <Button onClick={createSet}>Create Set</Button>
+            <Button onClick={createSet} className="w-full sm:w-auto">Create Set</Button>
           </div>
 
           <Separator />
@@ -301,64 +282,94 @@ const EmployeeMappingModal = ({ isOpen, onClose }: Props) => {
                         <span className="font-semibold">{s.name}</span>
                         {s.admin && (<Badge variant="outline">Admin: {s.admin.username}</Badge>)}
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         {isEditingSetId === s.id ? (
                           <>
-                            <Button variant="outline" onClick={() => { setIsEditingSetId(null); setStagedMappingsBySet(prev => ({ ...prev, [s.id]: undefined as any })); }}>Cancel</Button>
-                            <Button variant="secondary" onClick={async () => {
-                              const stagedLocal = stagedMappingsBySet[s.id];
-                              const adminNode = s.adminId;
-                              try {
-                                if (stagedLocal) {
-                                  if (stagedLocal.directEmpIds.length) {
-                                    await addEmployeeMappings(s.id, adminNode, stagedLocal.directEmpIds);
+                            <Button 
+                              variant="outline" 
+                              size="sm"
+                              onClick={() => { setIsEditingSetId(null); setStagedMappingsBySet(prev => ({ ...prev, [s.id]: undefined as any })); }}
+                            >
+                              Cancel
+                            </Button>
+                            <Button 
+                              variant="secondary" 
+                              size="sm"
+                              onClick={async () => {
+                                const stagedLocal = stagedMappingsBySet[s.id];
+                                const adminNode = s.adminId;
+                                try {
+                                  if (stagedLocal) {
+                                    if (stagedLocal.directEmpIds.length) {
+                                      await addEmployeeMappings(s.id, adminNode, stagedLocal.directEmpIds);
+                                    }
+                                    const tlToEmpsLocal: Record<string, string[]> = {};
+                                    stagedLocal.pairs.forEach(p => { if (!tlToEmpsLocal[p.tlId]) tlToEmpsLocal[p.tlId] = []; tlToEmpsLocal[p.tlId].push(p.empId); });
+                                    await Promise.all(Object.entries(tlToEmpsLocal).map(([tlId, empIds]) => addEmployeeMappings(s.id, tlId, empIds)));
+                                    if (stagedLocal.removePairs.length) {
+                                      const groups: Record<string, string[]> = {};
+                                      stagedLocal.removePairs.forEach(p => { if (!groups[p.tlId]) groups[p.tlId] = []; groups[p.tlId].push(p.empId); });
+                                      await Promise.all(Object.entries(groups).map(([tlId, empIds]) => removeEmployeeMappings(s.id, tlId, empIds)));
+                                    }
                                   }
-                                  const tlToEmpsLocal: Record<string, string[]> = {};
-                                  stagedLocal.pairs.forEach(p => { if (!tlToEmpsLocal[p.tlId]) tlToEmpsLocal[p.tlId] = []; tlToEmpsLocal[p.tlId].push(p.empId); });
-                                  await Promise.all(Object.entries(tlToEmpsLocal).map(([tlId, empIds]) => addEmployeeMappings(s.id, tlId, empIds)));
-                                  if (stagedLocal.removePairs.length) {
-                                    const groups: Record<string, string[]> = {};
-                                    stagedLocal.removePairs.forEach(p => { if (!groups[p.tlId]) groups[p.tlId] = []; groups[p.tlId].push(p.empId); });
-                                    await Promise.all(Object.entries(groups).map(([tlId, empIds]) => removeEmployeeMappings(s.id, tlId, empIds)));
-                                  }
+                                  const refreshed = await fetchEmployeeMappingSets();
+                                  setSets(refreshed);
+                                  setIsEditingSetId(null);
+                                  toast({ title: 'Mappings saved' });
+                                } catch {
+                                  toast({ title: 'Failed to save mappings', variant: 'destructive' });
                                 }
-                                const refreshed = await fetchEmployeeMappingSets();
-                                setSets(refreshed);
-                                setIsEditingSetId(null);
-                                toast({ title: 'Mappings saved' });
-                              } catch {
-                                toast({ title: 'Failed to save mappings', variant: 'destructive' });
-                              }
-                            }}>Save</Button>
+                              }}
+                            >
+                              Save
+                            </Button>
                           </>
                         ) : (
                           <>
-                            <Button variant="secondary" onClick={() => { setIsEditingSetId(s.id); setStagedMappingsBySet(prev => prev[s.id] ? prev : { ...prev, [s.id]: { tls: Object.keys(tlToEmployees), pairs: Object.entries(tlToEmployees).flatMap(([tl, emps]) => emps.map(emp => ({ tlId: tl as string, empId: emp as string }))), directEmpIds: [], removePairs: [], removeTLIds: [] } }); }}>Edit</Button>
-                            <Button variant="secondary" onClick={async () => {
-                              const name = prompt('Rename mapping set', s.name) || '';
-                              if (!name) return;
-                              const updated = await renameEmployeeMappingSet(s.id, name);
-                              setSets(sets.map(x => x.id === s.id ? updated : x));
-                            }}>Rename</Button>
-                            <Button variant="destructive" onClick={async () => {
-                              if (!confirm('Delete this mapping set?')) return;
-                              await deleteEmployeeMappingSet(s.id);
-                              setSets(sets.filter(x => x.id !== s.id));
-                            }}>Delete</Button>
+                            <Button 
+                              variant="secondary" 
+                              size="sm"
+                              onClick={() => { setIsEditingSetId(s.id); setStagedMappingsBySet(prev => prev[s.id] ? prev : { ...prev, [s.id]: { tls: Object.keys(tlToEmployees), pairs: Object.entries(tlToEmployees).flatMap(([tl, emps]) => emps.map(emp => ({ tlId: tl as string, empId: emp as string }))), directEmpIds: [], removePairs: [], removeTLIds: [] } }); }}
+                            >
+                              Edit
+                            </Button>
+                            <Button 
+                              variant="secondary" 
+                              size="sm"
+                              onClick={async () => {
+                                const name = prompt('Rename mapping set', s.name) || '';
+                                if (!name) return;
+                                const updated = await renameEmployeeMappingSet(s.id, name);
+                                setSets(sets.map(x => x.id === s.id ? updated : x));
+                              }}
+                            >
+                              Rename
+                            </Button>
+                            <Button 
+                              variant="destructive" 
+                              size="sm"
+                              onClick={async () => {
+                                if (!confirm('Delete this mapping set?')) return;
+                                await deleteEmployeeMappingSet(s.id);
+                                setSets(sets.filter(x => x.id !== s.id));
+                              }}
+                            >
+                              Delete
+                            </Button>
                           </>
                         )}
                       </div>
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    {/* Node graph (n8n-style) */}
-                    <div className="relative p-6 rounded-lg bg-muted/30 overflow-auto" ref={(el) => { containerRefs.current[s.id] = el; }}>
-                      {/* Center Admin Node */}
-                      <div className="flex items-center justify-center">
+                    {/* Hierarchy Visualization */}
+                    <div className="relative p-8 rounded-lg bg-muted/20 overflow-auto min-h-[400px]" ref={(el) => { containerRefs.current[s.id] = el; }}>
+                      {/* Admin Node at Top */}
+                      <div className="flex justify-center mb-8">
                         <div className="relative group" data-node-id="admin">
-                          <div className="rounded-xl px-4 py-2 bg-card shadow-glow border transition-all duration-300 group-hover:shadow-lg group-hover:scale-105">
-                            <div className="text-[13px] font-semibold">Admin: {s.admin?.username || 'Admin'}</div>
-                            <div className="text-[11px] text-muted-foreground">{s.admin?.email}</div>
+                          <div className="rounded-xl px-6 py-3 bg-card shadow-lg border-2 border-primary/20 transition-all duration-300 group-hover:shadow-xl group-hover:scale-105">
+                            <div className="text-lg font-bold text-center">Admin: {s.admin?.username || 'Admin'}</div>
+                            <div className="text-sm text-muted-foreground text-center">{s.admin?.email}</div>
                           </div>
                           {isEditingSetId === s.id && (
                             <div className="flex justify-center mt-3">
@@ -370,92 +381,136 @@ const EmployeeMappingModal = ({ isOpen, onClose }: Props) => {
                         </div>
                       </div>
 
-                      {/* Branches from Admin */}
-                      <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-                        {/* Team Lead Columns */}
-                        {Object.entries(tlToEmployees).map(([tlId, empIds]) => {
-                          const tl = (teamMembers || []).find(t => t.id === tlId);
-                          if (isEditingSetId === s.id && staged?.removeTLIds?.includes(tlId)) return null;
-                          return (
-                            <div key={tlId} className="relative group" data-node-id={`tl-${tlId}`}>
-                              {/* dotted connection with glow */}
-                              <div className="absolute left-[-16px] top-3 w-4 h-0.5 border-t border-dashed border-foreground/40 group-hover:border-primary/60 group-hover:shadow-sm transition-all duration-300" />
-                              <div className="rounded-xl px-4 py-2 bg-card shadow border transition-all duration-300 group-hover:shadow-lg group-hover:scale-105">
-                                <div className="text-sm font-medium">{tl?.username || tl?.name || 'Team Lead'}</div>
-                                <div className="text-xs text-muted-foreground">{tl?.email}</div>
-                                {isEditingSetId === s.id && (
-                                  <div className="mt-2 flex gap-2">
-                                    <Button size="sm" variant="secondary" className="border-dashed transition-all duration-300 hover:bg-primary/10 hover:border-primary/50" onClick={() => setOpenAddForTL({ setId: s.id, tlId })}>
-                                      <Plus className="h-4 w-4 mr-1" /> Add Employee
-                                    </Button>
-                                    <Button size="sm" variant="destructive" className="h-7 px-2 text-xs" onClick={() => setStagedMappingsBySet(prev => { const cur: Staged = prev[s.id] || { ...emptyStaged }; return { ...prev, [s.id]: { ...cur, removeTLIds: Array.from(new Set([...(cur.removeTLIds || []), tlId])) } }; })}>Remove TL</Button>
-                                  </div>
-                                )}
-                              </div>
-
-                              {/* Employees under TL */}
-                              <div className="mt-4 ml-6 space-y-2">
-                                {empIds.map(empId => {
-                                  const emp = (teamMembers || []).find(e => e.id === empId);
-                                  return (
-                                    <div key={empId} className="relative group" data-node-id={`emp-${empId}`}>
-                                      <div className="absolute left-[-16px] top-3 w-4 h-0.5 border-t border-dashed border-foreground/30 group-hover:border-primary/50 group-hover:shadow-sm transition-all duration-300" />
-                                      <div className="rounded-lg px-3 py-2 bg-background border transition-all duration-300 group-hover:shadow-md group-hover:scale-102">
-                                        <div className="text-sm">{emp?.username || emp?.name || 'Employee'}</div>
-                                        <div className="text-xs text-muted-foreground">{emp?.email}</div>
-                                        {isEditingSetId === s.id && (
-                                          <div className="mt-1">
-                                            <Button size="sm" variant="ghost" className="h-6 px-2 transition-all duration-300 hover:bg-destructive/10 hover:text-destructive" onClick={() => handleRemove(s.id, tlId, empId)}>Remove</Button>
-                                          </div>
-                                        )}
-                                      </div>
+                      {/* Team Leads Row */}
+                      {Object.keys(tlToEmployees).length > 0 && (
+                        <div className="mb-8">
+                          <div className={`grid gap-4 ${
+                            Object.keys(tlToEmployees).length === 1 ? 'grid-cols-1 max-w-md mx-auto' :
+                            Object.keys(tlToEmployees).length === 2 ? 'grid-cols-1 sm:grid-cols-2' :
+                            Object.keys(tlToEmployees).length === 3 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' :
+                            Object.keys(tlToEmployees).length === 4 ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' :
+                            'grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
+                          }`}>
+                            {Object.entries(tlToEmployees).map(([tlId, empIds]) => {
+                              const tl = (teamMembers || []).find(t => t.id === tlId);
+                              if (isEditingSetId === s.id && staged?.removeTLIds?.includes(tlId)) return null;
+                              return (
+                                <div key={tlId} className="relative group" data-node-id={`tl-${tlId}`}>
+                                  <div className="rounded-xl px-3 py-3 bg-card shadow border transition-all duration-300 group-hover:shadow-lg group-hover:scale-105">
+                                    <div className="text-sm font-medium text-center truncate" title={tl?.username || tl?.name || 'Team Lead'}>
+                                      {tl?.username || tl?.name || 'Team Lead'}
                                     </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          );
-                        })}
-
-                        {/* Direct admin -> employee chips */}
-                        {adminDirectEmpIds.length > 0 && (
-                          <div className="md:col-span-3">
-                            <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-                              {/* put direct employees as a column like TLs */}
-                               <div className="relative group" data-node-id="tl-admin">
-                                <div className="rounded-xl px-4 py-2 bg-card shadow border">
-                                  <div className="text-sm font-medium">Direct Employees</div>
-                                  <div className="text-xs text-muted-foreground">linked to admin</div>
-                                </div>
-                                <div className="mt-3 ml-6 grid grid-cols-2 md:grid-cols-2 gap-2">
-                              {adminDirectEmpIds.map(empId => {
-                                const emp = (teamMembers || []).find(e => e.id === empId);
-                                return (
-                                      <div key={`admin-emp-${empId}`} className="relative group" data-node-id={`emp-${empId}`}>
-                                        <div className="absolute left-[-16px] top-3 w-4 h-0.5 border-t border-dashed border-foreground/30 group-hover:border-primary/50 group-hover:shadow-sm transition-all duration-300" />
-                                        <div className="rounded-md px-2 py-1.5 bg-background border transition-all duration-300 group-hover:shadow-md group-hover:scale-102">
-                                          <div className="text-[12px]">{emp?.username || emp?.name || 'Employee'}</div>
-                                          <div className="text-[10px] text-muted-foreground">{emp?.email}</div>
-                                          {isEditingSetId === s.id && (
-                                            <div className="mt-1">
-                                              <Button size="sm" variant="ghost" className="h-6 px-2 text-xs transition-all duration-300 hover:bg-destructive/10 hover:text-destructive" onClick={() => setStagedMappingsBySet(prev => { const cur: Staged = prev[s.id] || { ...emptyStaged }; return { ...prev, [s.id]: { ...cur, directEmpIds: cur.directEmpIds.filter(id => id !== empId) } }; })}>Remove</Button>
-                                            </div>
-                                          )}
-                                        </div>
+                                    <div className="text-xs text-muted-foreground text-center truncate" title={tl?.email}>
+                                      {tl?.email}
+                                    </div>
+                                    {isEditingSetId === s.id && (
+                                      <div className="mt-2 flex flex-col gap-1">
+                                        <Button 
+                                          size="sm" 
+                                          variant="secondary" 
+                                          className="border-dashed transition-all duration-300 hover:bg-primary/10 hover:border-primary/50 text-xs px-2 py-1 h-7" 
+                                          onClick={() => setOpenAddForTL({ setId: s.id, tlId })}
+                                        >
+                                          <Plus className="h-3 w-3 mr-1" /> Add
+                                        </Button>
+                                        <Button 
+                                          size="sm" 
+                                          variant="destructive" 
+                                          className="h-7 px-2 text-xs transition-all duration-300 hover:bg-destructive/90" 
+                                          onClick={() => setStagedMappingsBySet(prev => { const cur: Staged = prev[s.id] || { ...emptyStaged }; return { ...prev, [s.id]: { ...cur, removeTLIds: Array.from(new Set([...(cur.removeTLIds || []), tlId])) } }; })}
+                                        >
+                                          Remove TL
+                                        </Button>
                                       </div>
-                                );
-                              })}
+                                    )}
+                                  </div>
+
+                                  {/* Employees under TL - No lines, just grouped visually */}
+                                  <div className="mt-3 space-y-1">
+                                    {empIds.map(empId => {
+                                      const emp = (teamMembers || []).find(e => e.id === empId);
+                                      return (
+                                        <div key={empId} className="relative group">
+                                          <div className="rounded-lg px-2 py-2 bg-background border transition-all duration-300 group-hover:shadow-md group-hover:scale-102">
+                                            <div className="text-xs text-center truncate" title={emp?.username || emp?.name || 'Employee'}>
+                                              {emp?.username || emp?.name || 'Employee'}
+                                            </div>
+                                            <div className="text-[10px] text-muted-foreground text-center truncate" title={emp?.email}>
+                                              {emp?.email}
+                                            </div>
+                                            {isEditingSetId === s.id && (
+                                              <div className="mt-1 text-center">
+                                                <Button 
+                                                  size="sm" 
+                                                  variant="ghost" 
+                                                  className="h-5 px-1 text-xs transition-all duration-300 hover:bg-destructive/10 hover:text-destructive" 
+                                                  onClick={() => handleRemove(s.id, tlId, empId)}
+                                                >
+                                                  Remove
+                                                </Button>
+                                              </div>
+                                            )}
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
                                 </div>
-                              </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Direct Admin Employees */}
+                      {adminDirectEmpIds.length > 0 && (
+                        <div className="mt-8">
+                          <div className="text-center mb-4">
+                            <div className="inline-block rounded-lg px-4 py-2 bg-card shadow border">
+                              <div className="text-sm font-medium">Direct Employees</div>
+                              <div className="text-xs text-muted-foreground">linked to admin</div>
                             </div>
                           </div>
-                        )}
-                      </div>
+                          <div className={`grid gap-2 ${
+                            adminDirectEmpIds.length <= 4 ? 'grid-cols-2 sm:grid-cols-4' :
+                            adminDirectEmpIds.length <= 8 ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-6' :
+                            'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8'
+                          }`}>
+                            {adminDirectEmpIds.map(empId => {
+                              const emp = (teamMembers || []).find(e => e.id === empId);
+                              return (
+                                <div key={`admin-emp-${empId}`} className="relative group">
+                                  <div className="rounded-md px-2 py-2 bg-background border transition-all duration-300 group-hover:shadow-md group-hover:scale-102">
+                                    <div className="text-xs text-center truncate" title={emp?.username || emp?.name || 'Employee'}>
+                                      {emp?.username || emp?.name || 'Employee'}
+                                    </div>
+                                    <div className="text-[10px] text-muted-foreground text-center truncate" title={emp?.email}>
+                                      {emp?.email}
+                                    </div>
+                                    {isEditingSetId === s.id && (
+                                      <div className="mt-1 text-center">
+                                        <Button 
+                                          size="sm" 
+                                          variant="ghost" 
+                                          className="h-5 px-1 text-xs transition-all duration-300 hover:bg-destructive/10 hover:text-destructive" 
+                                          onClick={() => setStagedMappingsBySet(prev => { const cur: Staged = prev[s.id] || { ...emptyStaged }; return { ...prev, [s.id]: { ...cur, directEmpIds: cur.directEmpIds.filter(id => id !== empId) } }; })}
+                                        >
+                                          Remove
+                                        </Button>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
 
                       {/* Curved connectors SVG overlay */}
-                      <svg className="pointer-events-none absolute inset-0" fill="none" stroke="currentColor" strokeWidth="1.5">
+                      <svg className="pointer-events-none absolute inset-0 w-full h-full" fill="none" stroke="currentColor" strokeWidth="1.5">
                         {(linksBySet[s.id] || []).map(link => (
-                          <path key={link.key} d={link.d} className="stroke-muted-foreground/60 [stroke-dasharray:4_4]" />
+                          <path key={link.key} d={link.d} className="stroke-muted-foreground/30 [stroke-dasharray:8_6]" />
                         ))}
                       </svg>
                     </div>

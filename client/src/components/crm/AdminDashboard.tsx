@@ -70,9 +70,7 @@ import RefreshButton from "@/components/common/RefreshButton";
 import ExtractFromSheetModal from "./ExtractFromSheetModal";
 import EmailLibrary from "./EmailLibrary";
 import ImagesDocuments from "./ImagesDocuments";
-import LeadMappingModal from "./LeadMappingModal";
-import LeadControlSystem from "./LeadControlSystem";
-import { FileSpreadsheet, FileText, Image, UserX, MapPin, Settings as SettingsIcon } from "lucide-react";
+import { FileSpreadsheet, FileText, Image, UserX } from "lucide-react";
 import EmployeesTab from "./EmployeesTab";
 
 // Define AnalyticsData type
@@ -224,8 +222,6 @@ const AdminDashboard = ({
   const [selectSource, setSelectSource] = useState<"unassigned" | "all">("all");
   const [openEmployeeModal, setOpenEmployeeModal] = useState(false);
   const [tabValue, setTabValue] = useState("overview");
-  const [showLeadMappingModal, setShowLeadMappingModal] = useState(false);
-  const [showLeadControlSystem, setShowLeadControlSystem] = useState(false);
   
   // Pagination is now handled by parent component and passed as props
 
@@ -690,32 +686,6 @@ const AdminDashboard = ({
             </DropdownMenuContent>
           </DropdownMenu>
           
-          {/* Lead Mapping Dropdown Menu */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button className="gradient-primary text-white">
-                <MapPin className="h-4 w-4 mr-2" />
-                Lead Mapping
-                <ChevronDown className="h-4 w-4 ml-2" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem 
-                onClick={() => setShowLeadMappingModal(true)}
-                className="cursor-pointer"
-              >
-                <MapPin className="h-4 w-4 mr-2" />
-                Assignment Overview
-              </DropdownMenuItem>
-              <DropdownMenuItem 
-                onClick={() => setShowLeadControlSystem(true)}
-                className="cursor-pointer"
-              >
-                <SettingsIcon className="h-4 w-4 mr-2" />
-                Control System
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
 
           <CreateEmployeeModal onCreateEmployee={onCreateEmployee} trigger={
             <Button className="gradient-primary text-white">
@@ -1342,30 +1312,6 @@ const AdminDashboard = ({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Lead Mapping Modal */}
-      <LeadMappingModal
-        leads={leads}
-        teamMembers={teamMembers}
-        isOpen={showLeadMappingModal}
-        onClose={() => setShowLeadMappingModal(false)}
-        onReassignLead={handleReassignLead}
-        onBulkReassign={handleBulkReassignLeads}
-        userRole="admin"
-        isLoading={isSubmitting}
-      />
-
-      {/* Lead Control System Modal */}
-      <LeadControlSystem
-        leads={leads}
-        teamMembers={teamMembers}
-        isOpen={showLeadControlSystem}
-        onClose={() => setShowLeadControlSystem(false)}
-        onReassignLead={handleReassignLead}
-        onBulkReassign={handleBulkReassignLeads}
-        onAutoBalance={handleAutoBalance}
-        userRole="admin"
-        currentUserId={currentUserId}
-      />
     </div>
   );
 };
