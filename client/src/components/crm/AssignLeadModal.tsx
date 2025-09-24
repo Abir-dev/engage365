@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -20,6 +20,7 @@ import {
   UserCheck,
   ArrowRight
 } from "lucide-react";
+import { fetchAssignableUsers } from "@/services/leadsService";
 
 export interface TeamMember {
   id: string;
@@ -55,6 +56,29 @@ const AssignLeadModal = ({
   const [assignmentNotes, setAssignmentNotes] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isValidating, setIsValidating] = useState(false);
+  const [filteredTeamMembers, setFilteredTeamMembers] = useState(teamMembers);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const currentUserId = localStorage.getItem('current_user_id') || '';
+        if (!currentUserId) return;
+        const { users, prioritized } = await fetchAssignableUsers(currentUserId);
+        const map = new Map(users.map(u => [u.id, u]));
+        const filtered = teamMembers.filter(m => map.has(m.id));
+        filtered.sort((a, b) => {
+          const ai = prioritized.indexOf(a.id);
+          const bi = prioritized.indexOf(b.id);
+          const av = ai === -1 ? Number.MAX_SAFE_INTEGER : ai;
+          const bv = bi === -1 ? Number.MAX_SAFE_INTEGER : bi;
+          return av - bv;
+        });
+        setFilteredTeamMembers(filtered);
+      } catch {
+        setFilteredTeamMembers(teamMembers);
+      }
+    })();
+  }, [isOpen, teamMembers]);
 
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
@@ -196,7 +220,7 @@ const AssignLeadModal = ({
                 <SelectValue placeholder="Select a team member..." />
               </SelectTrigger>
               <SelectContent className="max-h-[300px] overflow-y-auto">
-                {teamMembers.map((member) => {
+                {(filteredTeamMembers.length ? filteredTeamMembers : teamMembers).map((member) => {
                   const capacity = getCapacityStatus(member);
                   return (
                     <SelectItem key={member.id} value={member.id}>

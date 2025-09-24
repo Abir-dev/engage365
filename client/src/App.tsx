@@ -93,6 +93,7 @@ const AppContent = () => {
   // Show login success message when user first logs in
   useEffect(() => {
     if (isAuthenticated && user && !hasShownLoginSuccess && !isLoading) {
+      try { localStorage.setItem('current_user_id', user.id); } catch {}
       toast({
         title: "Login Successful",
         description: `Welcome back, ${user.name}!`,
@@ -104,6 +105,7 @@ const AppContent = () => {
   // Reset login success flag when user logs out
   useEffect(() => {
     if (!isAuthenticated) {
+      try { localStorage.removeItem('current_user_id'); } catch {}
       setHasShownLoginSuccess(false);
     }
   }, [isAuthenticated]);

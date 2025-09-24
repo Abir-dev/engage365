@@ -10,6 +10,7 @@ import { toast } from "@/hooks/use-toast";
 import LeadTable from "./LeadTable";
 import EditEmployeeModal from "./EditEmployeeModal";
 import { updateUser } from "@/services/usersService";
+import EmployeeMappingModal from "@/components/crm/EmployeeMappingModal";
 import UnassignLeadModal from "./UnassignLeadModal";
 
 type EmployeesTabProps = {
@@ -31,6 +32,7 @@ const EmployeesTab = ({ onUnassignLeads, teamMembers = [] }: EmployeesTabProps) 
   const [showUnassignModal, setShowUnassignModal] = useState(false);
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
   const [openEdit, setOpenEdit] = useState(false);
+  const [showMappingModal, setShowMappingModal] = useState(false);
 
   useEffect(() => {
     fetchUsers()
@@ -80,6 +82,7 @@ const EmployeesTab = ({ onUnassignLeads, teamMembers = [] }: EmployeesTabProps) 
         <>
           <div className="flex items-center justify-between gap-4">
             <Input placeholder="Search employees by name, email, role" value={search} onChange={e => setSearch(e.target.value)} />
+            <Button variant="default" onClick={() => setShowMappingModal(true)}>Manage Employee Mappings</Button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -207,6 +210,11 @@ const EmployeesTab = ({ onUnassignLeads, teamMembers = [] }: EmployeesTabProps) 
           const refreshed = await fetchUserById(selectedUser.id, { pageOwned, limitOwned: 25, pageAccessible, limitAccessible: 25 });
           setSelectedUser(refreshed);
         }}
+      />
+
+      <EmployeeMappingModal
+        isOpen={showMappingModal}
+        onClose={() => setShowMappingModal(false)}
       />
     </div>
   );

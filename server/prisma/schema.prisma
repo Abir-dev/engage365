@@ -22,6 +22,10 @@ model User {
   ownedLeads      Leads[]      @relation("LeadOwner")
   Notes           Notes[]
   accessibleLeads Leads[]      @relation("LeadsAccessibleBy")
+  // Employee mapping relations
+  adminMappingSets EmployeeMappingSet[] @relation("AdminMappingSets")
+  teamLeadMappings EmployeeMapping[]    @relation("TeamLeadMappings")
+  employeeMappings EmployeeMapping[]    @relation("EmployeeMappings")
 }
 
 model UserInvitation {
@@ -145,6 +149,33 @@ enum UserRole {
   SUB_ADMIN
   TEAM_LEAD
   EMPLOYEE
+}
+
+// A mapping set groups one admin to zero or more team leads and their employees
+model EmployeeMappingSet {
+  id        String   @id @default(uuid()) @db.Uuid
+  adminId   String   @db.Uuid
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  admin     User     @relation("AdminMappingSets", fields: [adminId], references: [id], onDelete: Cascade)
+  mappings  EmployeeMapping[]
+}
+
+// Each mapping row connects a team lead to one employee within a set
+model EmployeeMapping {
+  id        String   @id @default(uuid()) @db.Uuid
+  setId     String   @db.Uuid
+  teamLeadId String  @db.Uuid
+  employeeId String  @db.Uuid
+  createdAt DateTime @default(now())
+
+  set       EmployeeMappingSet @relation(fields: [setId], references: [id], onDelete: Cascade)
+  teamLead  User               @relation("TeamLeadMappings", fields: [teamLeadId], references: [id], onDelete: Cascade)
+  employee  User               @relation("EmployeeMappings", fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([setId, teamLeadId, employeeId], name: "unique_mapping_per_set")
 }
 
 enum LeadType {

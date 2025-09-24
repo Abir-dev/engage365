@@ -288,11 +288,90 @@ export const fetchTeamMembers = async (): Promise<TeamMember[]> => {
     }
 
     const data = await response.json();
-     return data.users || data;
+    return data.users || data;
   } catch (error) {
     console.error('Error fetching team members:', error);
     throw error;
   }
+};
+
+// Employee Mapping types and services
+export interface EmployeeMappingSet {
+  id: string;
+  adminId: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  admin?: { id: string; username: string; email: string; role: string };
+  mappings?: Array<{
+    id: string;
+    teamLeadId: string;
+    employeeId: string;
+    teamLead?: { id: string; username: string; email: string; role: string };
+    employee?: { id: string; username: string; email: string; role: string };
+  }>;
+}
+
+export const fetchEmployeeMappingSets = async (): Promise<EmployeeMappingSet[]> => {
+  const res = await fetch(`${API_BASE_URL}/employee-mappings`, {
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+  });
+  if (!res.ok) throw new Error('Failed to fetch mapping sets');
+  return res.json();
+};
+
+export const createEmployeeMappingSet = async (adminId: string, name: string): Promise<EmployeeMappingSet> => {
+  const res = await fetch(`${API_BASE_URL}/employee-mappings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+    body: JSON.stringify({ adminId, name })
+  });
+  if (!res.ok) throw new Error('Failed to create mapping set');
+  return res.json();
+};
+
+export const renameEmployeeMappingSet = async (setId: string, name: string): Promise<EmployeeMappingSet> => {
+  const res = await fetch(`${API_BASE_URL}/employee-mappings/${setId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+    body: JSON.stringify({ name })
+  });
+  if (!res.ok) throw new Error('Failed to rename mapping set');
+  return res.json();
+};
+
+export const deleteEmployeeMappingSet = async (setId: string): Promise<void> => {
+  const res = await fetch(`${API_BASE_URL}/employee-mappings/${setId}`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+  });
+  if (!res.ok) throw new Error('Failed to delete mapping set');
+};
+
+export const addEmployeeMappings = async (setId: string, teamLeadId: string, employeeIds: string[]): Promise<void> => {
+  const res = await fetch(`${API_BASE_URL}/employee-mappings/${setId}/mappings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+    body: JSON.stringify({ teamLeadId, employeeIds })
+  });
+  if (!res.ok) throw new Error('Failed to add employee mappings');
+};
+
+export const removeEmployeeMappings = async (setId: string, teamLeadId: string, employeeIds: string[]): Promise<void> => {
+  const res = await fetch(`${API_BASE_URL}/employee-mappings/${setId}/mappings`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+    body: JSON.stringify({ teamLeadId, employeeIds })
+  });
+  if (!res.ok) throw new Error('Failed to remove employee mappings');
+};
+
+export const fetchAssignableUsers = async (userId: string): Promise<{ users: Array<{ id: string; username: string; email: string; role: string }>; prioritized: string[] }> => {
+  const res = await fetch(`${API_BASE_URL}/employee-mappings/assignable?userId=${encodeURIComponent(userId)}`, {
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+  });
+  if (!res.ok) throw new Error('Failed to fetch assignable users');
+  return res.json();
 };
 
 // Create a new lead
