@@ -43,6 +43,7 @@ import callReviewsRoutes from '../src/routes/callReview';
 import chatRoutes from '../src/routes/chat';
 import searchRoutes from '../src/routes/search';
 import navigateRoutes from '../src/routes/navigate';
+import emailTemplatesRoutes from '../src/routes/emailTemplates';
 
 // use routes here: 
 app.use('/api/auth', authRoutes);
@@ -53,6 +54,7 @@ app.use('/api/call-reviews', callReviewsRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/navigate', navigateRoutes);
+app.use('/api/email-templates', emailTemplatesRoutes);
 
 // Basic health check route
 app.get('/health', (req, res) => {

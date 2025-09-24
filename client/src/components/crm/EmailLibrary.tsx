@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Lead } from "@/services/leadsService";
 import { Mail, Search, Send, User, Calendar, FileText, Plus, Save, Trash2 } from "lucide-react";
+import { listEmailTemplates, createEmailTemplate, updateEmailTemplate, deleteEmailTemplate, EmailTemplate } from "@/services/emailTemplatesService";
 
 interface EmailLibraryProps {
   leads: Lead[];
@@ -29,9 +30,7 @@ interface EmailLibraryProps {
   currentUser?: { id: string; name: string; email?: string };
 }
 
-type SavedTemplate = { id: string; name: string; content: string };
-
-const TEMPLATES_STORAGE_KEY = "email_templates";
+type SavedTemplate = EmailTemplate;
 
 const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -45,31 +44,28 @@ const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
   // Admin-only: create template dialog state
   const [isCreateTemplateOpen, setIsCreateTemplateOpen] = useState(false);
   const [newTemplateName, setNewTemplateName] = useState("");
+  const [newTemplateSubject, setNewTemplateSubject] = useState("");
   const [newTemplateContent, setNewTemplateContent] = useState("");
 
   // Admin-only: manage templates dialog state
   const [isManageTemplatesOpen, setIsManageTemplatesOpen] = useState(false);
   const [manageSelectedId, setManageSelectedId] = useState<string>("none");
   const [manageName, setManageName] = useState("");
+  const [manageSubject, setManageSubject] = useState("");
   const [manageContent, setManageContent] = useState("");
 
-  // Load templates from localStorage
+  // Load templates from backend
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(TEMPLATES_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as SavedTemplate[];
-        setTemplates(Array.isArray(parsed) ? parsed : []);
+    (async () => {
+      try {
+        const data = await listEmailTemplates();
+        setTemplates(data);
+      } catch (e) {
+        console.error('Failed to load email templates', e);
+        setTemplates([]);
       }
-    } catch {
-      setTemplates([]);
-    }
+    })();
   }, []);
-
-  const persistTemplates = (list: SavedTemplate[]) => {
-    setTemplates(list);
-    localStorage.setItem(TEMPLATES_STORAGE_KEY, JSON.stringify(list));
-  };
 
   // Filter leads based on user role and email availability
   // This should match the filtering logic used in the respective dashboards
@@ -83,8 +79,8 @@ const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
       // Team lead can see leads they have access to (already filtered by backend)
       roleFilteredLeads = leads;
     } else {
-      // Employee can only see leads they created
-      roleFilteredLeads = leads.filter(lead => lead.createdBy?.id === currentUser?.id);
+      // Employee can only see leads they have access to(already filtered by backend)
+      roleFilteredLeads = leads;
     }
 
     // Only show leads that have valid email addresses
@@ -121,6 +117,9 @@ const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
     }
     const tmpl = templates.find(t => t.id === templateId);
     if (tmpl) {
+      if (tmpl.subject) {
+        setEmailSubject(tmpl.subject);
+      }
       setEmailContent(tmpl.content);
     }
   };
@@ -128,21 +127,30 @@ const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
   const handleCreateTemplate = () => {
     setIsCreateTemplateOpen(true);
     setNewTemplateName("");
+    setNewTemplateSubject("");
     setNewTemplateContent("");
   };
 
   const handleSaveTemplate = () => {
-    if (!newTemplateName.trim() || !newTemplateContent.trim()) return;
-    const newTemplate: SavedTemplate = {
-      id: `${Date.now()}`,
-      name: newTemplateName.trim(),
-      content: newTemplateContent,
-    };
-    const updated = [...templates, newTemplate];
-    persistTemplates(updated);
-    setIsCreateTemplateOpen(false);
-    setSelectedTemplateId(newTemplate.id);
-    setEmailContent(newTemplate.content);
+    if (!newTemplateName.trim() || !newTemplateSubject.trim() || !newTemplateContent.trim()) return;
+    (async () => {
+      try {
+        const created = await createEmailTemplate({
+          name: newTemplateName.trim(),
+          subject: newTemplateSubject.trim(),
+          content: newTemplateContent
+        });
+        const updated = [...templates, created];
+        setTemplates(updated);
+        setIsCreateTemplateOpen(false);
+        setSelectedTemplateId(created.id);
+        setEmailSubject(created.subject || "");
+        setEmailContent(created.content);
+      } catch (e) {
+        console.error('Failed to create template', e);
+        alert('Failed to create template');
+      }
+    })();
   };
 
   const openManageTemplates = () => {
@@ -152,10 +160,12 @@ const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
       const first = templates[0];
       setManageSelectedId(first.id);
       setManageName(first.name);
+      setManageSubject(first.subject || "");
       setManageContent(first.content);
     } else {
       setManageSelectedId("none");
       setManageName("");
+      setManageSubject("");
       setManageContent("");
     }
   };
@@ -164,39 +174,58 @@ const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
     setManageSelectedId(templateId);
     const tmpl = templates.find(t => t.id === templateId);
     setManageName(tmpl?.name || "");
+    setManageSubject(tmpl?.subject || "");
     setManageContent(tmpl?.content || "");
   };
 
   const handleManageSave = () => {
     if (manageSelectedId === "none") return;
-    const updated = templates.map(t =>
-      t.id === manageSelectedId ? { ...t, name: manageName.trim(), content: manageContent } : t
-    );
-    persistTemplates(updated);
-    // reflect in compose selection if same template is selected there
-    if (selectedTemplateId === manageSelectedId) {
-      setEmailContent(manageContent);
-    }
+    (async () => {
+      try {
+        const updatedTmpl = await updateEmailTemplate(manageSelectedId, {
+          name: manageName.trim(),
+          subject: manageSubject.trim(),
+          content: manageContent
+        });
+        const updated = templates.map(t => t.id === manageSelectedId ? updatedTmpl : t);
+        setTemplates(updated);
+        if (selectedTemplateId === manageSelectedId) {
+          if (updatedTmpl.subject) setEmailSubject(updatedTmpl.subject);
+          setEmailContent(updatedTmpl.content);
+        }
+      } catch (e) {
+        console.error('Failed to update template', e);
+        alert('Failed to update template');
+      }
+    })();
   };
 
   const handleManageDelete = () => {
     if (manageSelectedId === "none") return;
-    const updated = templates.filter(t => t.id !== manageSelectedId);
-    persistTemplates(updated);
-    // reset manage fields
-    if (updated.length > 0) {
-      setManageSelectedId(updated[0].id);
-      setManageName(updated[0].name);
-      setManageContent(updated[0].content);
-    } else {
-      setManageSelectedId("none");
-      setManageName("");
-      setManageContent("");
-    }
-    // if currently selected in compose, reset selection
-    if (selectedTemplateId === manageSelectedId) {
-      setSelectedTemplateId("none");
-    }
+    (async () => {
+      try {
+        await deleteEmailTemplate(manageSelectedId);
+        const updated = templates.filter(t => t.id !== manageSelectedId);
+        setTemplates(updated);
+        if (updated.length > 0) {
+          setManageSelectedId(updated[0].id);
+          setManageName(updated[0].name);
+          setManageSubject(updated[0].subject || "");
+          setManageContent(updated[0].content);
+        } else {
+          setManageSelectedId("none");
+          setManageName("");
+          setManageSubject("");
+          setManageContent("");
+        }
+        if (selectedTemplateId === manageSelectedId) {
+          setSelectedTemplateId("none");
+        }
+      } catch (e) {
+        console.error('Failed to delete template', e);
+        alert('Failed to delete template');
+      }
+    })();
   };
 
   const handleSendEmail = async () => {
@@ -224,7 +253,6 @@ const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
       setIsDialogOpen(false);
       setEmailSubject("");
       setEmailContent("");
-      setEmailTemplate("");
       setSelectedLead(null);
       
     } catch (error) {
@@ -294,6 +322,14 @@ const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
                   />
                 </div>
                 <div>
+                  <label className="text-sm font-medium">Template Subject</label>
+                  <Input
+                    value={newTemplateSubject}
+                    onChange={(e) => setNewTemplateSubject(e.target.value)}
+                    placeholder="e.g. Thanks for your time today"
+                  />
+                </div>
+                <div>
                   <label className="text-sm font-medium">Template Content</label>
                   <Textarea
                     value={newTemplateContent}
@@ -307,7 +343,7 @@ const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
                 <Button variant="outline" onClick={() => setIsCreateTemplateOpen(false)}>
                   Cancel
                 </Button>
-                <Button onClick={handleSaveTemplate} disabled={!newTemplateName || !newTemplateContent}>
+                <Button onClick={handleSaveTemplate} disabled={!newTemplateName || !newTemplateSubject || !newTemplateContent}>
                   <Save className="h-4 w-4 mr-2" />
                   Save Template
                 </Button>
@@ -353,6 +389,14 @@ const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
                   />
                 </div>
                 <div>
+                  <label className="text-sm font-medium">Template Subject</label>
+                  <Input
+                    value={manageSubject}
+                    onChange={(e) => setManageSubject(e.target.value)}
+                    placeholder="Template subject"
+                  />
+                </div>
+                <div>
                   <label className="text-sm font-medium">Template Content</label>
                   <Textarea
                     value={manageContent}
@@ -375,7 +419,7 @@ const EmailLibrary = ({ leads, userRole, currentUser }: EmailLibraryProps) => {
                   <Button variant="outline" onClick={() => setIsManageTemplatesOpen(false)}>
                     Close
                   </Button>
-                  <Button onClick={handleManageSave} disabled={!manageName || !manageContent || manageSelectedId === "none"}>
+                  <Button onClick={handleManageSave} disabled={!manageName || !manageSubject || !manageContent || manageSelectedId === "none"}>
                     <Save className="h-4 w-4 mr-2" />
                     Save Changes
                   </Button>
