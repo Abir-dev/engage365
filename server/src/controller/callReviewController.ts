@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import logger from '../logger/logger';
 import prisma from '../config/prisma';
-import { CallType, CustomerResponse } from '../generated/prisma';
+import { CallType, CustomerResponse } from '../../src/generated/prisma';
 import { validateCallReviewData, CreateCallReviewRequest, UpdateCallReviewRequest, CallReviewQueryParams } from '../types/callReview';
 
 // Helper function to extract user ID from request (assuming it's in query, headers, or JWT)
