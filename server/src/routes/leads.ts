@@ -1,7 +1,7 @@
 import express from 'express';
 import prisma from '../config/prisma';
 import logger from '../logger/logger';
-import { LeadStatus, LeadType } from '../generated/prisma';
+import { LeadStatus, LeadType } from '../../src/generated/prisma';
 
 const router = express.Router();
 

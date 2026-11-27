@@ -1,5 +1,5 @@
 import express from 'express';
-import { PrismaClient } from '../generated/prisma';
+import { PrismaClient } from '../../src/generated/prisma';
 import logger from '../logger/logger';
 
 const router = express.Router();
