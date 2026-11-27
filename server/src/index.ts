@@ -35,16 +35,16 @@ app.use((req: express.Request, res: express.Response, next: express.NextFunction
   next();
 });
 // import routes here: 
-import authRoutes from '../src/routes/auth';
-import leadsRoutes from '../src/routes/leads';
-import usersRoutes from '../src/routes/users';
-import notesRoutes from '../src/routes/notes';
-import callReviewsRoutes from '../src/routes/callReview';
-import chatRoutes from '../src/routes/chat';
-import searchRoutes from '../src/routes/search';
-import navigateRoutes from '../src/routes/navigate';
-import emailTemplatesRoutes from '../src/routes/emailTemplates';
-import employeeMappingRoutes from '../src/routes/employeeMapping';
+import authRoutes from './routes/auth';
+import leadsRoutes from './routes/leads';
+import usersRoutes from './routes/users';
+import notesRoutes from './routes/notes';
+import callReviewsRoutes from './routes/callReview';
+import chatRoutes from './routes/chat';
+import searchRoutes from './routes/search';
+import navigateRoutes from './routes/navigate';
+import emailTemplatesRoutes from './routes/emailTemplates';
+import employeeMappingRoutes from './routes/employeeMapping';
 
 // use routes here: 
 app.use('/api/auth', authRoutes);
